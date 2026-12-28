@@ -925,15 +925,7 @@ pub const Dictionary = struct {
         const bytes = dictionary.coded[coded_at..][0..entry.postings_length];
         if (df < cache_min_postings) return dictionary.decodeOwned(bytes, df, allocator);
         const cache = &dictionary.cache;
-        {
-            cache.lock(dictionary.io);
-            defer cache.unlock(dictionary.io);
-            if (cache.map.get(coded_at)) |hit| {
-                if (cache.plant != .no_pin) hit.pins += 1;
-                hit.referenced = true;
-                return .{ .items = hit.postings, .pinned = hit, .dictionary = dictionary };
-            }
-        }
+        if (dictionary.cachedList(coded_at)) |lease| return lease;
         var lease = try dictionary.decodeOwned(bytes, df, allocator);
         errdefer lease.release();
         cache.lock(dictionary.io);
@@ -965,6 +957,18 @@ pub const Dictionary = struct {
         cache.bytes += cacheCharge(units);
         lease.release();
         return .{ .items = kept, .pinned = record, .dictionary = dictionary };
+    }
+
+    /// The cache's copy of the list that starts at `coded_at`, pinned, or
+    /// null when the cache holds none; nothing is decoded or kept.
+    fn cachedList(dictionary: *Dictionary, coded_at: usize) ?ListLease {
+        const cache = &dictionary.cache;
+        cache.lock(dictionary.io);
+        defer cache.unlock(dictionary.io);
+        const hit = cache.map.get(coded_at) orelse return null;
+        if (cache.plant != .no_pin) hit.pins += 1;
+        hit.referenced = true;
+        return .{ .items = hit.postings, .pinned = hit, .dictionary = dictionary };
     }
 
     fn decodeOwned(dictionary: *const Dictionary, bytes: []const u8, df: usize, allocator: std.mem.Allocator) ListLookupError!ListLease {
@@ -1602,19 +1606,35 @@ pub fn noteUnmatched(trace: *hybrid.Trace, term: []const u8, lower: bool) std.me
     try trace.unmatched.append(trace.allocator, .{ .term = copy });
 }
 
-/// Whether `entry` occurs in any chunk inside `trace`'s path prefix and label
-/// scope. Stops at the first such chunk, so an unscoped query reads one
-/// posting per term.
+/// Whether `entry` occurs in any chunk inside `trace`'s path prefix, root
+/// mask and label scope. Stops at the first such chunk, so an unscoped query
+/// reads one posting per term.
+///
+/// S6-T90: an encoded dictionary's list is not decoded whole for this. A list
+/// the cache already holds is read from there; any other is read from its
+/// bytes a posting at a time up to the first chunk in scope, and nothing is
+/// kept (`Dictionary.anyPosting`, with `listOf`'s errors for what is read).
 pub fn hasInScopePosting(index: Index, entry: TermEntry, trace: *const hybrid.Trace) ListLookupError!bool {
-    var lease = try index.listOf(entry, trace.allocator);
-    defer lease.release();
-    for (lease.items) |posting| {
-        const document = trace.scope_documents[posting.document_index];
-        if (trace.scope_roots) |mask| if (!mask.allows(posting.document_index)) continue; // S3-T3
-        if (hybrid.matchesPath(document.path, trace.scope_prefix) and
-            hybrid.isAuthorized(document.required_labels, trace.scope_labels)) return true;
+    const dictionary = index.dictionary orelse
+        return anyInScope(trace, index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]);
+    if (dictionary.cachedList(entry.postings_start)) |found| {
+        var lease = found;
+        defer lease.release();
+        return anyInScope(trace, lease.items);
     }
+    return dictionary.anyPosting(entry, trace, postingInScope);
+}
+
+fn anyInScope(trace: *const hybrid.Trace, list: []const Posting) bool {
+    for (list) |posting| if (postingInScope(trace, posting)) return true;
     return false;
+}
+
+fn postingInScope(trace: *const hybrid.Trace, posting: Posting) bool {
+    if (trace.scope_roots) |mask| if (!mask.allows(posting.document_index)) return false; // S3-T3
+    const document = trace.scope_documents[posting.document_index];
+    return hybrid.matchesPath(document.path, trace.scope_prefix) and
+        hybrid.isAuthorized(document.required_labels, trace.scope_labels);
 }
 
 /// Sparse BM25 scoring of a resolved query: yields only the chunks that
