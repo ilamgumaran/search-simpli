@@ -1,0 +1,131 @@
+"""What the ladder's tools share: the stages, the scratch root and the ledger.
+
+Sizes are decimal bytes of eligible UTF-8 text. The scratch root lies outside
+the repository; it is given by `--root` or by `LADDER_ROOT`, and the tools write
+only under a root that holds the marker file. Nothing here deletes anything.
+Standard library only.
+"""
+import json
+import os
+from pathlib import Path
+
+GB = 1000 ** 3
+MB = 1000 ** 2
+
+# The ladder stops at 10 GB (the maintainer's word of 27 December 2026).
+STAGES = (("100MB", 100 * MB), ("1GB", 1 * GB), ("10GB", 10 * GB))
+
+# The engine's default per-file limit, in bytes.
+MAX_FILE_BYTES = 10 * 1024 * 1024
+
+MARKER = ".ladder-root"
+LEDGER = "ledger.jsonl"
+
+# Rule L4 of docs/tasks/S9-T26.md.
+FREE_RESERVE = 80 * GB
+ROOT_LIMIT = 100 * GB
+WRITE_LIMIT = 1000 * GB
+FIFTH = 1.2
+
+
+class Refused(Exception):
+    """A run the rules do not allow."""
+
+
+def stage_bytes(name: str, scale: int = 1) -> int:
+    for stage, size in STAGES:
+        if stage == name:
+            return size // scale
+    raise Refused(f"unknown stage {name!r}; the stages are {', '.join(s for s, _ in STAGES)}")
+
+
+def stage_of(end: int, scale: int = 1) -> str:
+    """The smallest stage that holds text ending at byte `end` of the corpus."""
+    for stage, size in STAGES:
+        if end <= size // scale:
+            return stage
+    raise Refused(f"byte {end} lies past the last stage")
+
+
+def resolve_root(argument) -> Path:
+    value = argument or os.environ.get("LADDER_ROOT")
+    if not value:
+        raise Refused("no scratch root: give --root or set LADDER_ROOT")
+    root = Path(value).expanduser().resolve()
+    repository = Path(__file__).resolve().parents[2]
+    if root == repository or repository in root.parents:
+        raise Refused("the scratch root must lie outside the repository")
+    return root
+
+
+def require_marker(root: Path) -> None:
+    if not (root / MARKER).is_file():
+        raise Refused(f"the root holds no {MARKER} file; make a new root with --init-root")
+
+
+def init_root(root: Path) -> None:
+    """Mark a root. Only a folder that is new or empty can be marked."""
+    if (root / MARKER).is_file():
+        return
+    if root.exists() and any(root.iterdir()):
+        raise Refused("only a new or empty folder can become a ladder root")
+    root.mkdir(parents=True, exist_ok=True)
+    (root / MARKER).write_text("A scratch root of the ladder (docs/ladder/README.md).\n", encoding="utf-8")
+
+
+def ledger_total(root: Path) -> int:
+    """Bytes written by every run so far. A line that cannot be read is an error,
+    not a zero."""
+    path = root / LEDGER
+    if not path.is_file():
+        return 0
+    total = 0
+    with open(path, "r", encoding="utf-8") as handle:
+        for number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            try:
+                total += int(json.loads(line)["bytes_written"])
+            except (ValueError, KeyError, TypeError) as error:
+                raise Refused(f"line {number} of the ledger cannot be read: {error}")
+    return total
+
+
+def ledger_add(root: Path, what: str, bytes_written: int) -> None:
+    require_marker(root)
+    with open(root / LEDGER, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"what": what, "bytes_written": bytes_written}) + "\n")
+
+
+def bytes_under(root: Path) -> int:
+    """The bytes on disk under `root` (allocated blocks); links are not followed."""
+    total = 0
+    pending = [str(root)]
+    while pending:
+        folder = pending.pop()
+        try:
+            entries = list(os.scandir(folder))
+        except (FileNotFoundError, PermissionError):
+            continue
+        for entry in entries:
+            if entry.is_dir(follow_symlinks=False):
+                pending.append(entry.path)
+            else:
+                status = entry.stat(follow_symlinks=False)
+                total += getattr(status, "st_blocks", 0) * 512 or status.st_size
+    return total
+
+
+def refusals(free: int, under_root: int, written: int, disk_need: int, write_need: int) -> list:
+    """The reasons rule L4 refuses a run; an empty list lets it start. A fifth is
+    added to what the run is forecast to need."""
+    reasons = []
+    disk = int(disk_need * FIFTH)
+    if free - disk < FREE_RESERVE:
+        reasons.append(f"free space would fall to {(free - disk) / GB:.1f} GB, under {FREE_RESERVE // GB} GB")
+    if under_root + disk > ROOT_LIMIT:
+        reasons.append(f"the root would hold {(under_root + disk) / GB:.1f} GB, over {ROOT_LIMIT // GB} GB")
+    if written + write_need * FIFTH > WRITE_LIMIT:
+        reasons.append(f"all bytes written would reach {(written + write_need * FIFTH) / GB:.1f} GB, "
+                       f"over {WRITE_LIMIT // GB} GB")
+    return reasons
