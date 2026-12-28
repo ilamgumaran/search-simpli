@@ -3,7 +3,7 @@
 //! index of the visible chunks alone gives, and the next question on the same
 //! handle, with the label, what an index without labels gives.
 const std = @import("std");
-const abi = @import("interfaces").abi;
+const abi = @import("abi.zig");
 
 const Chunk = struct { id: []const u8, text: []const u8, hidden: bool = false };
 

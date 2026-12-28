@@ -8,6 +8,7 @@ pub const abi = @import("abi.zig");
 pub const cli = @import("cli.zig");
 pub const field_warnings_test = @import("field_warnings_test.zig");
 pub const mcp = @import("mcp.zig");
+pub const prepared_rarity_test = @import("prepared_rarity_test.zig");
 pub const rpc = @import("rpc.zig");
 
 // `zig build test` runs this module's tests in a step of their own (zig/build.zig):
@@ -19,6 +20,7 @@ comptime {
         _ = cli;
         _ = field_warnings_test;
         _ = mcp;
+        _ = prepared_rarity_test;
         _ = rpc;
     }
 }
