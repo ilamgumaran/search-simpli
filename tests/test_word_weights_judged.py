@@ -39,9 +39,9 @@ class TheJudgedRecord(Held):
         cls.set = rich.write_set(cls.tmp / "set")
         cls.libs = own.libraries(cls.set)
         cls.factors, cls.factor = own.tuning(cls.libs)
-        cls.tuned = script.tune(cls.set, cls.tmp / "tune")
+        cls.tuned = script.tune(cls.set, cls.tmp / "run")
         with mock.patch.object(script, "shown", lambda *a, **k: {}):
-            cls.judged = script.judge(cls.set, cls.tmp / "judge", cls.tuned["chosen"], COMMIT,
+            cls.judged = script.judge(cls.set, cls.tmp / "run", cls.tuned["chosen"], COMMIT,
                                       say=lambda *a, **k: None)
 
     @classmethod

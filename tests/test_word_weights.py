@@ -295,18 +295,32 @@ class TheFreezeCheck(Scratch):
         def planted(edit):
             return lambda writer, data: edit(data) if writer == "writer-b" else None
 
-        cases = {
-            "answers_not_of_form": planted(lambda d: row(d, "about-01").update(answers="no list")),
-            "answer_missing": planted(lambda d: row(d, "about-02").update(answers=[])),
-            "pair_answer_count": planted(lambda d: row(d, "one-sided-01-2").update(
+        files = made.library("writer-b")[0]
+
+        def one_line_past(d):
+            place = row(d, "about-04")["answers"][0]
+            place.update(end_line=len(files[place["path"]].splitlines()) + 1)
+
+        def no_answer_in_two_one_sided_pairs(d):
+            for ident in ("one-sided-01-1", "one-sided-02-1"):
+                row(d, ident).update(answers=[])
+
+        cases = [
+            ("answers_not_of_form", 1, lambda d: row(d, "about-01").update(answers="no list")),
+            ("answer_missing", 1, lambda d: row(d, "about-02").update(answers=[])),
+            ("pair_answer_count", 1, lambda d: row(d, "one-sided-01-2").update(
                 answers=row(d, "pair-02-1")["answers"])),
-            "mark_file_not_there": planted(lambda d: row(d, "about-03")["answers"][0].update(path="harbour/none.md")),
-            "mark_beyond_the_file": planted(lambda d: row(d, "about-04")["answers"][0].update(end_line=99)),
-            "pair_answers_share_a_passage": planted(lambda d: row(d, "pair-03-2").update(
+            ("pair_answer_count", 2, no_answer_in_two_one_sided_pairs),
+            ("mark_file_not_there", 1, lambda d: row(d, "about-03")["answers"][0].update(path="harbour/none.md")),
+            ("mark_beyond_the_file", 1, lambda d: row(d, "about-04")["answers"][0].update(end_line=99)),
+            ("mark_beyond_the_file", 1, one_line_past),
+            ("pair_answers_share_a_passage", 1, lambda d: row(d, "pair-03-2").update(
                 answers=row(d, "pair-03-1")["answers"])),
-        }
-        for number, (sort, change) in enumerate(cases.items()):
-            self.assertEqual(self.faults(f"fault-{number}", change), {sort: 1}, sort)
+            ("pair_answers_share_a_passage", 1, lambda d: row(d, "pair-04-2").update(      # one passage of two
+                answers=row(d, "pair-04-2")["answers"] + row(d, "pair-04-1")["answers"])),
+        ]
+        for number, (sort, count, edit) in enumerate(cases):
+            self.assertEqual(self.faults(f"fault-{number}", planted(edit)), {sort: count}, (number, sort))
 
     def test_a_mark_in_no_passage(self):
         def touch(root):
@@ -317,6 +331,16 @@ class TheFreezeCheck(Scratch):
                 next(r for r in data["questions"] if r["id"] == "about-05")["answers"] = [
                     made.place("harbour/blank.md", 2)]
         self.assertEqual(self.faults("blank", change, touch), {"mark_in_no_passage": 1})
+
+    def test_a_mark_in_a_file_that_is_not_utf_8(self):
+        def touch(root):
+            (root / "writer-a" / "files" / "harbour" / "latin.md").write_bytes(b"caf\xe9 by the quay\n")
+
+        def change(writer, data):
+            if writer == "writer-a":
+                next(r for r in data["questions"] if r["id"] == "about-05")["answers"] = [
+                    made.place("harbour/latin.md", 1)]
+        self.assertEqual(self.faults("latin", change, touch), {"mark_in_no_passage": 1})
 
     def test_it_takes_the_set_alone(self):
         for argv in (["--out", self.out()], ["--judging-run"], ["--factor", 0.5], ["--frozen-commit", COMMIT]):
@@ -340,8 +364,8 @@ class TheSetsDigests(Scratch):
     def test_in_the_tuning_and_judging_records(self):
         root = made.write_set(self.tmp / "digests")
         (root / "writer-a" / "files" / ".hidden").write_text("not counted\n")
-        tuned, out = self.out(), self.out()
-        record = script.tune(root, tuned)
+        out = self.out()
+        record = script.tune(root, out)
         expected = self.by_hand(root)
         listed = dict(expected)
         (root / "writer-a" / "files" / ".hidden").write_text("still not\n")
@@ -368,6 +392,35 @@ class TheSetsDigests(Scratch):
         self.assertEqual(second["files_list_sha256"], third["files_list_sha256"])
 
 
+class TheTunedSet(Scratch):
+    def test_a_set_changed_between_the_runs_is_not_judged(self):
+        for number, (changed, named) in enumerate((
+                ("writer-b/files/harbour/more.md", "the list of files"),
+                ("writer-a/questions.json", "questions.json of writer-a"))):
+            root = made.write_set(self.tmp / f"between-{number}")
+            (root / "writer-b" / "files" / "harbour" / "more.md").write_bytes(b"one more line\n")
+            out = self.out()
+            chosen = script.tune(root, out)["chosen"]
+            path = root / changed
+            path.write_bytes(path.read_bytes()[:-1] + b" ")            # one byte
+            read = []
+            real = script.load_set
+
+            def spy(folder, judging_marks=False):
+                read.append(judging_marks)
+                return real(folder, judging_marks)
+
+            with mock.patch.object(script, "load_set", spy):
+                with self.assertRaisesRegex(script.Refused, f"SHA-256 differs for {named}\\.$"):
+                    script.judge(root, out, chosen, COMMIT, draws=100, say=lambda *a, **k: None)
+            self.assertEqual(read, [False])                             # no judging mark was read
+            self.assertFalse((out / script.JUDGING_RECORD).exists())
+
+    def test_no_tuning_record_no_judging(self):
+        with self.assertRaisesRegex(script.Refused, "tuning record of this set is not in --out"):
+            script.judge(self.set, self.out(), self.chosen(), COMMIT, say=lambda *a, **k: None)
+
+
 class Harm(Scratch):
     def test_falls_rises_and_the_last_right_passage_lost(self):
         run = script.Run(script.load_set(self.set), "tuning")
@@ -380,11 +433,15 @@ class Harm(Scratch):
                     today, arm = right, wrong[:10]                      # loses every right one
                 elif n == 1:
                     today, arm = wrong[:10], right                      # gains them
+                elif n == 2:
+                    today, arm = right, wrong[:10] + right              # out of the ten, still in the list
                 run._lists[name, q.id, "today"], run._lists[name, q.id, "drop"] = today, arm
         total = sum(map(len, run.ordinary.values()))
-        self.assertEqual(run.harm("today", "drop"), {"questions": total, "falls": 2, "rises": 2, "lost": 2})
+        self.assertEqual(run.harm("today", "drop"), {"questions": total, "falls": 4, "rises": 2, "lost": 4})
         got = run.compare("today", "drop", draws=100)
-        self.assertEqual((got["questions"], got["by_set"]), (total, {"writer-a": 0.0, "writer-b": 0.0}))
+        self.assertEqual(got["questions"], total)
+        for name, questions in run.ordinary.items():                   # one lost, one gained, one out of the ten
+            self.assertAlmostEqual(got["by_set"][name], -1 / len(questions))
 
     def test_a_fall_and_a_rise_are_more_than_a_twentieth(self):
         run = script.Run(script.load_set(self.set), "tuning")
@@ -411,7 +468,7 @@ class Runs(Scratch):
         self.assertEqual(len(record["factors"]), 9)
         self.assertEqual(json.loads((tuned / "hyp9-tuning.json").read_text()), record)
         factor = record["chosen"]
-        out = self.out()
+        out = tuned
         code, said, err = self.call("--set", self.set, "--out", out, "--judging-run", "--factor", factor,
                                     "--frozen-commit", COMMIT)
         self.assertEqual(code, 0, err)
@@ -435,7 +492,8 @@ class Runs(Scratch):
         self.assertIn("already there", err)
 
     def test_the_judging_run_refuses(self):
-        factor = self.chosen()
+        tuned = self.out()
+        factor = script.tune(self.set, tuned)["chosen"]
         other = next(f for f in script.FACTORS if f != factor)
         for argv in (["--judging-run"], ["--judging-run", "--factor", factor],
                      ["--judging-run", "--frozen-commit", COMMIT],
@@ -443,10 +501,11 @@ class Runs(Scratch):
                      ["--judging-run", "--factor", 0.95, "--frozen-commit", COMMIT],
                      ["--judging-run", "--factor", other, "--frozen-commit", COMMIT],
                      ["--factor", factor], ["--frozen-commit", COMMIT]):
-            out = self.out()
+            out = tuned if "--judging-run" in argv else self.out()
             code, said, err = self.call("--set", self.set, "--out", out, *argv)
             self.assertEqual((code, said), (1, ""), argv)
-            self.assertFalse(out.exists(), argv)
+            self.assertNotIn("tuning record of this set is not", err, argv)
+            self.assertFalse((out / script.JUDGING_RECORD).exists(), argv)
 
     def test_nothing_is_written_inside_the_set_or_the_repository(self):
         for out in (self.set / "out", ROOT / "research" / "out-never"):
@@ -520,13 +579,13 @@ class PlantedFaults(Scratch):
             self.assertGreater(self.failed()["4"], 0)
 
     def test_nothing_is_judged_when_a_check_fails(self):
-        factor = self.chosen()
         out = self.out()
+        factor = script.tune(self.set, out)["chosen"]
         with mock.patch.object(script, "weight_of", lambda word, factor, listed, protected: factor):
             with self.assertRaisesRegex(script.Refused, "check before anything counts failed"):
                 script.judge(self.set, out, factor, COMMIT)
             self.assertRaises(script.Refused, script.tune, self.set, self.out())
-        self.assertFalse(out.exists())
+        self.assertFalse((out / script.JUDGING_RECORD).exists())
 
 
 if __name__ == "__main__":

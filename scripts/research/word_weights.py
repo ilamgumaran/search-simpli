@@ -15,7 +15,8 @@ repository and the set, and no file is ever written onto an existing one.
 Without `--judging-run` the program ranks the tuning half only: it shows the
 checks that come before anything counts, the figures of the nine factors and the
 chosen one, and writes `hyp9-tuning.json`. With it, it needs the chosen factor
-and the commit of the frozen set, refuses if `hyp9-judging.json` is there, writes
+and the commit of the frozen set, refuses if `hyp9-judging.json` is there or if
+the set's digests are not those of the `hyp9-tuning.json` in FOLDER, writes
 that record (the marks and the verdict) before anything is printed, and then
 `hyp9-shown.json` (what the page shows and never judges). Of the judging half
 only counts and totals are printed or written.
@@ -269,12 +270,18 @@ def check_set(root: Path) -> dict:
             for place in answers or ():
                 if place["path"] not in names:
                     faults["mark_file_not_there"] += 1
-                elif place["end_line"] > len(names[place["path"]].read_bytes().decode("utf-8-sig").splitlines()):
-                    faults["mark_beyond_the_file"] += 1
                 else:
-                    held = part.right([place])[0]
-                    faults["mark_in_no_passage"] += not held
-                    passages |= held
+                    try:
+                        lines = names[place["path"]].read_bytes().decode("utf-8-sig").splitlines()
+                    except UnicodeDecodeError:          # no passage of such a file is indexed
+                        faults["mark_in_no_passage"] += 1
+                        continue
+                    if place["end_line"] > len(lines):
+                        faults["mark_beyond_the_file"] += 1
+                    else:
+                        held = part.right([place])[0]
+                        faults["mark_in_no_passage"] += not held
+                        passages |= held
             if row["kind"] in ("pair", "one-sided"):
                 pairs.setdefault(row["pair"], []).append((row["kind"], answers, passages))
         for one, two in pairs.values():
@@ -772,6 +779,22 @@ def tune(root: Path, out: Path) -> dict:
     return record
 
 
+def check_tuned_set(out: Path, parts):
+    """The set is the one the tuning record in `out` was made from, by its digests."""
+    try:
+        tuned = json.loads((out / TUNING_RECORD).read_bytes())["set"]
+        then = {**{f"questions.json of {w}": tuned["questions_json_sha256"][w] for w in WRITERS},
+                "the list of files": tuned["files_list_sha256"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Refused("The tuning record of this set is not in --out.") from None
+    held = digests_of(parts)
+    now = {**{f"questions.json of {w}": held["questions_json_sha256"][w] for w in WRITERS},
+           "the list of files": held["files_list_sha256"]}
+    differ = [name for name in now if now[name] != then[name]]
+    if differ:
+        raise Refused("The set is not the tuning record's: the SHA-256 differs for " + ", ".join(differ) + ".")
+
+
 def judge(root: Path, out: Path, factor: float, commit: str, draws: int = DRAWS, say=print) -> dict:
     """The one judging run: the verdict is written, then printed; then what is shown."""
     check_list()
@@ -783,6 +806,7 @@ def judge(root: Path, out: Path, factor: float, commit: str, draws: int = DRAWS,
     if (out / JUDGING_RECORD).exists() or (out / SHOWN_RECORD).exists():
         raise Refused("A judging record is already there.")
     tuning = load_set(root)
+    check_tuned_set(out, tuning)            # before any mark of a judging question is read
     require_checks(tuning)
     expected = choose(tuning_figures(Run(tuning, TUNING)))["factor"]
     if factor != expected:      # OPEN(9): the rule names the factor; another one is not judged
