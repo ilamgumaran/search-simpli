@@ -88,6 +88,7 @@ Each has the same form: what it is for, what exists, the design, its cost, what 
 | [commerce](commerce.md) | e | Cuttable | All speeds are guesses; the relevance step is my own rule |
 | [several-indexes](several-indexes.md) | f | Cuttable | Near spellings need uncut lists: free in one process, not in a network |
 | [small-writes](small-writes.md) | g | Step 1 cuttable; step 2 structures | Corrections for removed text cost most where files change most |
+| [incremental-updates](incremental-updates.md) | g | The shape, a path of steps, a model on measured sizes | What a question pays for a second part was never timed |
 | [machine](machine.md) | h | Structures and calls | The self-check sees 256 inputs |
 | [instance-among-others](instance-among-others.md) | i | Parts and messages | How much of the hard part it hands to the host |
 | [interfaces](interfaces.md) | j | Names of calls | 35 functions are a wide door |
