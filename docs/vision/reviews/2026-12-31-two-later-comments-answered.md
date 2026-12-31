@@ -22,7 +22,7 @@ Both comments agree with the answers and add to them. Neither asks for a decisio
 - **A rename onto an occupied path loses the file that stood there, and no count in the report says so** *(code)*.
 - **An updated state cannot equal a fresh build's in every field.** It holds history. [Below](#what-equal-to-a-full-rebuild-can-mean).
 
-**No question goes to the maintainer.** VQ-398 stays free.
+**One question goes to the maintainer,** by the orchestrator's ruling: which gives way where `scan`'s words and code disagree ([VQ-398](../open-questions.md)).
 
 ## The comments, whole
 
@@ -138,7 +138,7 @@ In files that are cut by lines, a passage never splits a line *(code)*, so `read
 - **What a host must do:** look at `truncated` on **every** page, as our sentence and the corrected one say. A host that believes the schema and looks at the last page only can miss a damaged file.
 - **How to count:** for an index, never add up `pending_files` and `not_scanned`. An `unreadable` that is higher on one page than on another means files damaged on disk and met on that page. In a folder scan `too_large` and `unreadable` are counted on the page that reached the file, and **there the pages must be added up.**
 
-A sentence in three places would mend this. That is a small task of its own, named here and not filed.
+A sentence in three places would mend this. A schema's words are the maintainer's, so it is put to him as [VQ-398](../open-questions.md), with the mend of the words recommended.
 
 ## Three ways for a record to find its file
 
@@ -205,7 +205,7 @@ The byte-for-byte tests compare documents, words, source and names. **The state 
 
 ## What goes to the maintainer
 
-**Nothing.** What is his is asked already.
+**One question,** added by the orchestrator at the review: [VQ-398](../open-questions.md). `scan`'s words say that `not_scanned` is the same on every page of an index; its code counts a damaged stored file on the page that meets it. (a) The words give way, in the schema's description, on `scan`'s page and in decision 0006, with one test for what the code does. (b) The code gives way and checks every stored file at every page. (c) Both stay. **Recommended: (a).** Everything else that is his is asked already.
 
 ## What S8-T56 should take
 
