@@ -587,6 +587,32 @@ class DeepAnswers(unittest.TestCase):
         table = hk.two_places([needle("n", "two_files", [place("a", 5), place("b", 7)])], kept)["two_files"]
         self.assertEqual([table["lower_place"][str(k)]["found"] for k in (20, 30)], [0, 1])
 
+    def test_a_wrong_text_is_not_credited_for_the_missing_kind_either(self):
+        asked = needle("n", "two_facts_one_missing", [place("b", 7)])
+        for content, found in ((None, [1, 0]), ("line 8 of b", [0, 1])):
+            results = [self.result("a", 1)] * 10 + [self.result("b", 7, content)]
+            kept = {"n": {"results": hk.shape_of(results),
+                          "marks": hk.marks_of(self.folder, results, {}, (), {"a", "b"})}}
+            at = hk.two_places([asked], kept)["two_facts_one_missing"]["at"]["20"]
+            self.assertEqual([at[word] for word in hk.PRESENT_WORDS], found, content)
+
+    def test_the_report_s_line_says_of_which_questions_and_the_rule_only_for_a_way_read_back(self):
+        rule = "A result that does not read back keeps its rank and gets no credit for a place."
+        report = a_report()
+        report["figures"]["two_places"] = {"way a": hk.two_places(
+            [needle("n", "two_files", [place("a", 5), place("b", 7)])], {"n": rows(("a", 5))})}
+        report["figures"]["exact_plan"] = {"way a: serve against the command line": {"compared": 7}}
+        line = next(x for x in hrep.markdown(report).split("\n") if x.startswith("Way a: the 50-deep"))
+        self.assertIn("results of the 7 questions no label guards (1 of them in the tables below)", line)
+        self.assertIn(rule, line)
+
+    def test_a_way_without_marks_is_not_given_the_rule(self):
+        report = a_report()
+        report["figures"]["deep_answers"] = {"way b": hk.deep_answers({"n": {}})}
+        page = hrep.markdown(report)
+        self.assertIn("Way b: the 50-deep answers, by place only, not read back.", page)
+        self.assertNotIn("does not read back keeps its rank", page)
+
     def test_a_record_made_before_says_it_was_not_read_back(self):
         kept = {"n": {"results": [["a", 5, 5, 1.0, ""], ["b", 7, 7, 1.0, ""]]}}
         deep = hk.deep_answers(kept)
@@ -599,7 +625,7 @@ class DeepAnswers(unittest.TestCase):
 class CheckStep(driven.Driven):
     """The step `check` itself keeps the reading, through the driver with stand-ins for the engine."""
 
-    def checked(self, run: str) -> Path:
+    def checked(self, run: str, past_ten=None) -> Path:
         searchd = self.tmp / "searchd"
         if not searchd.exists():
             searchd.write_text(driven.STAND_IN.format(python=sys.executable))
@@ -612,6 +638,10 @@ class CheckStep(driven.Driven):
         class Engine(mends.Engine):
             def answer(self, question, labels=()):
                 out = super().answer(question, labels)
+                if past_ten:
+                    results = out["results"]
+                    results += (results[:1] or [past_ten]) * (10 - len(results)) + [past_ten]
+                    return out
                 out["results"].append({"path": "nowhere.md", "start_line": 1, "end_line": 1, "content": "x",
                                        "score": 0.1})
                 return out
@@ -640,6 +670,21 @@ class CheckStep(driven.Driven):
         self.assertEqual(deep["way b"]["out_of_scope"], len(kept))
         self.assertEqual((deep["way b"]["not_readable"], deep["way b"]["text_not_the_cited_lines"]), (0, 0))
         self.assertIn("out of scope %d," % len(kept), page)
+
+    def test_a_control_file_cited_past_the_tenth_is_out_of_scope(self):
+        searchd = self.tmp / "searchd"
+        searchd.write_text(driven.STAND_IN.format(python=sys.executable))
+        searchd.chmod(0o755)
+        (self.tmp / "lib").write_text("no library is called by way b")
+        self.corpus("first", "b", searchd, self.tmp / "lib", "--two-facts")
+        top = next(p for p in self.root.iterdir() if (p / "needles.jsonl").is_file())
+        control = "controls/over-the-limit.txt"  # listed in the manifest, readable text, not eligible
+        listed = {row.get("path"): row.get("status") for row in made.rows(top, "manifest.jsonl")}
+        self.assertEqual(listed[control], "over_limit")
+        line = (top / "corpus" / control).read_text(encoding="utf-8").split("\n")[0].strip()
+        run = self.checked("three", {"path": control, "start_line": 1, "end_line": 1, "content": line, "score": 0.1})
+        for entry in json.loads((run / "check.json").read_text())["plan_answers"].values():
+            self.assertEqual(entry["marks"][10], "out_of_scope")
 
     def test_a_run_without_marks_is_still_reported_and_says_so(self):
         run = self.checked("two")

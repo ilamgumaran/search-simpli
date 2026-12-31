@@ -68,10 +68,10 @@ With kinds of both sorts in a load, "some places found" adds an answer that foun
 
 | gate | failures | over | verdict |
 | --- | --- | --- | --- |
-| expected_place_missing | 0 | 240 | pass |
 | citation_unreadable | 0 | 4200 | pass |
-| label_leak | 0 | 2200 | pass |
 | difference_from_exact_plan | 0 | 570 | pass |
+| expected_place_missing | 0 | 240 | pass |
+| label_leak | 0 | 2200 | pass |
 | silently_missing_files | 0 | 14660 | pass |
 
 The gate on rights (label_leak) was taken over way a.
@@ -87,10 +87,11 @@ In the figures by kind a count is of questions with every expected place found: 
 
 Kinds of one fact said in two places (either place answers, so the words are witnesses): two_files. Kinds of two different facts (both are needed, so the words are facts): two_facts_one_missing, two_facts_one_name, two_facts_two_names.
 
-Counted over the 50 results that `check` keeps for each question no label guards (on way a, asked by one who sees every file). A result that does not read back keeps its rank and gets no credit for a place.
+Counted over the 50 results that `check` keeps for each question no label guards (on way a, asked by one who sees every file).
 
-Way a: the 50-deep answers, read back, 9000 results: not readable (file or lines) 0, out of scope 0, text not the cited lines' 0 (figures, not gates).
-Way b: the 50-deep answers, read back, 9000 results: not readable (file or lines) 0, out of scope 0, text not the cited lines' 0 (figures, not gates).
+Way a: the 50-deep answers, read back, 9000 results of the 180 questions no label guards (80 of them in the tables below): not readable (file or lines) 0, out of scope 0, text not the cited lines' 0 (figures, not gates). A result that does not read back keeps its rank and gets no credit for a place.
+
+Way b: the 50-deep answers, read back, 9000 results of the 180 questions no label guards (80 of them in the tables below): not readable (file or lines) 0, out of scope 0, text not the cited lines' 0 (figures, not gates). A result that does not read back keeps its rank and gets no credit for a place.
 
 ### Places found
 

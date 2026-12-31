@@ -93,17 +93,28 @@ def _sort_line(sorts: dict) -> str:
                 ", ".join(sorts["witnesses"]) or "none", ", ".join(sorts["facts"]) or "none in this corpus"))
 
 
+def _deep_line(figures: dict, way: str, deep: dict) -> str:
+    """What the reading of one way's deep answers found, and of which questions they are."""
+    head = "%s: the 50-deep answers, " % way.capitalize()
+    if not deep["read_back"]:
+        return head + deep["note"] + "."
+    asked = figures.get("exact_plan", {}).get("%s: serve against the command line" % way)  # every unguarded question
+    tabled = sum(row["questions"] for row in figures["two_places"].get(way, {}).values())
+    of = " of the %d questions no label guards (%d of them in the tables below)" % (asked["compared"], tabled) \
+        if asked else ""
+    return head + ("read back, %d results%s: not readable (file or lines) %d, out of scope %d, text not the cited "
+                   "lines' %d (figures, not gates). A result that does not read back keeps its rank and gets no credit "
+                   "for a place." % (deep["results"], of, deep["not_readable"], deep["out_of_scope"],
+                                     deep["text_not_the_cited_lines"]))
+
+
 def _two_places(figures: dict) -> list:
     """The counts over the results kept by `check`, a table for the outcomes and one for the lower-ranked place."""
     out = ["## Questions of two places, over the results kept", "", _sort_line(figures["kinds_by_sort"]), "",
            "Counted over the 50 results that `check` keeps for each question no label guards (on way a, asked by one "
-           "who sees every file). A result that does not read back keeps its rank and gets no credit for a place.", ""]
+           "who sees every file).", ""]
     for way, deep in sorted(figures["deep_answers"].items()):
-        out.append("%s: the 50-deep answers, %s." % (way.capitalize(), (
-            "read back, %d results: not readable (file or lines) %d, out of scope %d, text not the cited lines' %d "
-            "(figures, not gates)" % (deep["results"], deep["not_readable"], deep["out_of_scope"],
-                                      deep["text_not_the_cited_lines"])) if deep["read_back"] else deep["note"]))
-    out.append("")
+        out += [_deep_line(figures, way, deep), ""]
     for title, name in (("Places found", "at"), ("Rank of the lower-ranked place", "lower_place")):
         rows = []
         for way, kinds in sorted(figures["two_places"].items()):

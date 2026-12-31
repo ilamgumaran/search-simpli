@@ -10,7 +10,7 @@ The five gates are at zero (the gate on expected places leaves the three new kin
 
 ## What was found
 
-Ways a and b give the same counts. Each row is 20 questions; counted over the 50 results that `check` keeps. Each of those results was read back against its file before it was given credit for a place: of 9,000 on way a and 9,000 on way b, **not readable 0 and 0, out of scope 0 and 0, text not the cited lines' 0 and 0**.
+Ways a and b give the same counts. Each row is 20 questions; counted over the 50 results that `check` keeps. Each of those results was read back against its file before it was given credit for a place: of 9,000 on each way (50 for each of all 180 questions that no label guards, of every kind; 4,000 of them are for the questions of these tables), **not readable 0 and 0, out of scope 0 and 0, text not the cited lines' 0 and 0**.
 
 Two facts, both needed (**all facts found / some / none**):
 
