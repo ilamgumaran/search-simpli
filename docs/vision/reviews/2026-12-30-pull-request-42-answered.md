@@ -25,7 +25,17 @@ A caller sometimes needs a known fact about a known thing: the length of one ite
 
 ## The description, whole
 
-<!-- DESCRIPTION: the orchestrator adds the pull request's description here -->
+Pull request 42, "Research: relation-aware evidence routing and distinct witnesses":
+
+> **Proposed research only, for the implementation session after the Wednesday night pause.** User requested more small algorithm experiments and a tested design handoff. No engine, contract, format or package changes. No held-out cases, model calls or laptop load.
+>
+> - 26 parser probes: exact typed record validator matches all; loose substring accepts 15 rejected cases.
+> - 7,500 generated worlds across three correlated profiles: narrow trusted-schema routing is strong by construction; wider joint candidate retrieval wins over selective lexical retries in the less hostile profile. No general prose semantic claim.
+> - 1,000 single-key histories: scope-checked distinct-value witnesses match the full oracle; flat top10 misses 260/508 conflicts; selecting a global first witness before rights loses values in 645/1,000 histories. Count checks, lookup and maintenance as well as witness bytes.
+>
+> **Recommendation:** optional host-side scoped key/value witness retrieval for known schemas, preserve general joint full-query retrieval and unknown/prose fallback, expose only observed assertions plus independent coverage. Compare against plain scoped lookup and J30+packing, not just weak lexical baseline. Keep HYP-10 4B reader and true incremental index priorities unchanged; do not use C0/Set 1 to tune. Reproduce the three probes and propose a fresh independent test design after the pause; no implementation or decision requested now.
+>
+> Record includes primary references, standalone test scripts, negative results, design and benchmark gates.
 
 ## The statements, one by one
 
