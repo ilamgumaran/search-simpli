@@ -18,13 +18,16 @@ Today's machinery used for a fold of two parts:    today_fold()
 The options:
 
 - early:   today's one pass, but each thing is let go at its last reader, no passage's text is
-           copied, and the lists go out as they are made.
+           copied where its lines end in one line feed (see `dear_build`), and the lists go out as
+           they are made. A build keeps the three parts of the lexical section in memory until they
+           are copied, so it writes what today's writes.
 - runs:    the text in runs of RUN_TEXT bytes. A run leaves its sorted lists and its records in
            scratch, and all runs are joined on disk. Tables with an entry for each file stay in memory.
 - pieces:  as runs, and the tables of files go through the runs too. What is left for each file is
-           its path; for each passage, one number.
+           its path; in an update or a fold, one number for each passage.
 
-What is left out: time (but for what is written), the allocator's own waste, pages the system
+What is left out: what settling a request first holds (a hash and a path for each changed file),
+time (but for what is written), the allocator's own waste, pages the system
 keeps of files, and what a host holds of its own beside the request.
 """
 
@@ -132,7 +135,9 @@ BASE64 = 1.45               # a request's bytes for each byte of text (measured,
 RUN_TEXT = 64 * MIB         # text of one run
 # A run has fewer files to share a word, so more different words for each byte: twice the rate at 100 MB.
 RUN_WORDS = 2.0
-JOIN_FIXED = 32 * MIB       # writers' buffers, the heads of the runs, the longest single record
+# Writers' buffers, the heads of the runs, the longest single record. A share of it is one run's window:
+# the more runs, the smaller the window. It does not grow with their number.
+JOIN_FIXED = 32 * MIB
 PROCESS = 2 * MIB           # an engine before it reads anything (measured)
 PATH = 70                   # a file's path in a sorted list, with its pointer
 # Making both name sections whole, measured at 100 MB: 10.6 MiB over 7,288 files.
@@ -239,7 +244,7 @@ def early_build(s: Stage) -> dict:
     base = (PROCESS + s.text + (FILE_READ + FILE_LISTS) * s.files + (DOCUMENT + HEX_ID + NUMBER) * s.passages + s.term_text)
     return {
         "words sorted": base + (WORD_ID + PAIR) * s.tokens + s.offsets + (NAME + 2 * RANKS) * s.terms,
-        "lists written": base + PAIR * s.tokens + s.offsets + (NAME + RANKS) * s.terms + JOIN_FIXED,
+        "lists written": base + PAIR * s.tokens + s.offsets + (NAME + RANKS) * s.terms + merge_parts(s) + JOIN_FIXED,
     }
 
 
@@ -289,6 +294,34 @@ def early_fold(s: Stage) -> float:
     return early_update(s, small_part(s))
 
 
+def dear_build(option: str, s: Stage) -> float:
+    """A build of text whose lines do not end in one line feed (CRLF, for one). The cutter joins the lines
+    again with a line feed, so no passage is a piece of its file, and the same bytes need a copy of each."""
+    if option == "today":                       # it copies the passages cut by lines already
+        return build_peak(option, s) + s.markdown_text
+    copies = s.window_text + s.markdown_text
+    if option == "early":
+        return build_peak(option, s) + copies
+    return max(build_peak(option, s), BUILD[option](s)["a run"] + copies * min(1, RUN_TEXT / s.text))
+
+
+def dear_update(option: str, s: Stage) -> float:
+    """The same for the batch of an update. Today's copies every passage whatever its lines end in."""
+    b = batch_of(s)
+    copies = b.window_text + b.markdown_text
+    if option == "today":
+        return update_peak(option, s)
+    if option == "early":
+        kept = after_merge(s, grows=False) + NAMES_FILE * (s.files + b.files)
+        return max(early_update(s, b), PROCESS + b.text + kept) + copies
+    in_run = copies * min(1, RUN_TEXT / b.text)
+    other = one_run(b, b.text) + in_run
+    if option == "runs":
+        tables = PROCESS + FILE_CARRIED * s.files + (FILE_READ + FILE_LISTS) * b.files + 2 * NUMBER * (s.passages + b.passages)
+        return max(update_peak(option, s), tables + other)
+    return max(update_peak(option, s), PROCESS + PATH * b.files + NUMBER * (s.passages + b.passages) + other)
+
+
 # --- What is written ---------------------------------------------------------------------
 
 def merge_parts(s: Stage) -> int:
@@ -299,10 +332,16 @@ def merge_parts(s: Stage) -> int:
 
 def written(option: str, s: Stage, b: Stage = None) -> float:
     """Bytes of a build, or of an update of `s` by a batch `b` or a fold (b: the small part)."""
+    in_runs = option in ("runs", "pieces")
     if b is None:
-        return s.total + {"today": 0, "early": merge_parts(s)}.get(option, s.total + merge_parts(s))
+        return s.total + (merge_parts(s) + runs_written(s) if in_runs else 0)
     whole = s.total + merge_parts(s) + b.total + merge_parts(b)
-    return whole + (b.total if option in ("runs", "pieces") else 0)
+    return whole + (runs_written(b) if in_runs else 0)
+
+
+def runs_written(s: Stage) -> float:
+    """The runs themselves: the sections once more, but each run has a dictionary of its own."""
+    return s.total - s.dictionary + HUNDRED_MB.dictionary / HUNDRED_MB.text * RUN_WORDS * s.text
 
 
 BOUND = 512 * MIB
@@ -378,6 +417,23 @@ MOMENTS_MEASURED = {"texts read": 1_020.0, "passages cut, words numbered": 3_154
 # And a true change of one file, some 5 kB of text in the request, the host's process with it. MiB.
 CHANGES_MEASURED = ((HUNDRED_MB, 55.2), (ONE_GB, 500.0))
 ONE_FILE = 5_000
+# The two batches of this task at 100 MB, with their host: 100 MB into nothing, then 131 MB into that index.
+# The host is this task's own small program. 2.4 is the ladder's.
+HOST_BATCHES_MEASURED = (812.8, 1_947.6)
+SECOND_BATCH = replace(part_of(ONE_GB, BATCH_TEXT), files=9_995, passages=133_545)
+# The tester's runs (31 December 2026), made after the model was finished: a build of the 100 MB text twice under
+# two names, and the second 100 MB as an update from a folder, with no host and no request. No new words in it.
+TESTER_MEASURED = (1_134.3, 1_239.0)
+TWICE = replace(scaled(HUNDRED_MB, 2, "200 MB, the same text twice"), terms=HUNDRED_MB.terms,
+                term_text=HUNDRED_MB.term_text, dictionary=HUNDRED_MB.dictionary)
+
+
+def host_batches():
+    return (peak(today_build(HUNDRED_MB)) + host_side(HUNDRED_MB.text), today_update(HUNDRED_MB, SECOND_BATCH))
+
+
+def testers():
+    return (peak(today_build(TWICE)), today_update(HUNDRED_MB, HUNDRED_MB, host=False))
 
 
 def one_change(s: Stage) -> float:
@@ -417,6 +473,11 @@ def main():
     print("\n| One file changed in | Model, MiB | Measured | Model / measured |\n| --- | ---: | ---: | ---: |")
     for s, measured in CHANGES_MEASURED:
         print(f"| {s.name} | {one_change(s) / MIB:,.0f} | {measured:,.1f} | {one_change(s) / MIB / measured:.2f} |")
+    print("\n| Others | Model, MiB | Measured | Model / measured |\n| --- | ---: | ---: | ---: |")
+    others = ("100 MB into nothing, with a host", "131 MB into that, with a host", "the tester: 200 MB, a build",
+              "the tester: 100 MB into 100 MB, no host")
+    for name, value, measured in zip(others, host_batches() + testers(), HOST_BATCHES_MEASURED + TESTER_MEASURED):
+        print(f"| {name} | {value / MIB:,.0f} | {measured:,.1f} | {value / MIB / measured:.2f} |")
     print(f"\nMiB for each MB already in the index: {slope(ONE_GB):.2f} for a batch that adds, "
           f"{slope(ONE_GB, False):.2f} for a small change")
     print("\n## Today's build, moment by moment, MiB\n\n| Moment | " + " | ".join(s.name for s in STAGES)
@@ -432,6 +493,13 @@ def main():
           + " |\n| --- | " + "---: | " * (2 * len(STAGES)))
     for option in OPTIONS:
         print(f"| {option} | " + " | ".join(f"{written(option, s) / 1e6:,.0f} | {written('today', s, small_part(s)) / 1e6:,.0f}" for s in STAGES) + " |")
+    print("\n## Where lines do not end in one line feed, MiB at most\n\n| Option | " + " | ".join(
+        f"build, {s.name} | update, {s.name}" for s in STAGES) + " |\n| --- | " + "---: | " * (2 * len(STAGES)))
+    for option in OPTIONS:
+        print(f"| {option} | " + " | ".join(f"{mib(dear_build(option, s))} | {mib(dear_update(option, s))}" for s in STAGES) + " |")
+    print("\n## An update by that batch, MB written, with scratch\n")
+    for option in OPTIONS:
+        print(f"{option}: " + ", ".join(f"{s.name} {written(option, s, batch_of(s)) / 1e6:,.0f}" for s in STAGES))
     print("\n## How the figures move\n")
     kept = RUN_WORDS, RUN_TEXT, JOIN_FIXED, PATH
     for words in (1.0, 2.0, 4.0):

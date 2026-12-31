@@ -17,6 +17,7 @@ so that no list is outgrown:
 """
 
 import importlib.util
+import json
 import sys
 import unittest
 from dataclasses import replace
@@ -91,7 +92,7 @@ class TinyIndex(unittest.TestCase):
         run = 100 + 8 + 130 + 60 + 8 + 8 * words + words * model.HUNDRED_MB.term_text / model.HUNDRED_MB.terms
         self.assertAlmostEqual(model.one_run(TINY), run)
         early = model.early_build(TINY)     # 1,000 + 80 + 1,300 + 100 = 2,480
-        self.assertEqual(early, {"words sorted": 2_480 + 600 + 80 + 160, "lists written": 2_480 + 400 + 80 + 120 + 30})
+        self.assertEqual(early, {"words sorted": 2_480 + 600 + 80 + 160, "lists written": 2_480 + 400 + 80 + 120 + 30 + 180})
         self.assertEqual(model.runs_build(TINY), {"a run": 80 + 100 + model.one_run(TINY), "the join": 210,
                                                   "names and small sections": 80 + 80 + 10})
         self.assertEqual(model.pieces_build(TINY), {"a run": 60 + model.one_run(TINY), "the join": 90})
@@ -108,8 +109,20 @@ class TinyIndex(unittest.TestCase):
         self.assertEqual(model.today_fold(TINY), model.today_update(TINY, small, host=False))
 
     def test_what_is_written_by_hand(self):
-        self.assertEqual([model.written(o, TINY) for o in model.OPTIONS], [1_688, 1_868, 3_556, 3_556])
-        self.assertEqual([model.written(o, TINY, TINY) for o in model.OPTIONS], [3_736, 3_736, 5_424, 5_424])
+        # The runs: 1,688 less the one dictionary of 50, and twice the 100 MB stage's bytes of dictionary for 1,000 bytes of text.
+        runs = 1_638 + 2 * 6_427_545 / 1e5
+        for option, want in zip(model.OPTIONS, (1_688, 1_688, 1_868 + runs, 1_868 + runs)):
+            self.assertAlmostEqual(model.written(option, TINY), want, msg=option)
+        for option, want in zip(model.OPTIONS, (3_736, 3_736, 3_736 + runs, 3_736 + runs)):
+            self.assertAlmostEqual(model.written(option, TINY, TINY), want, msg=option)
+
+    def test_other_line_ends_by_hand(self):
+        # All 1,100 bytes of passages are copied; today copies the 400 cut by lines already. A run of 100 copies a tenth.
+        run = model.one_run(TINY)
+        self.assertEqual([model.dear_build(o, TINY) for o in model.OPTIONS], [6_008, 3_320 + 1_100, 290 + run, 170 + run])
+        with mock.patch.object(model, "BATCH_TEXT", 1_000), mock.patch.object(model, "ONE_GB", TINY):
+            self.assertEqual([model.dear_update(o, TINY) for o in model.OPTIONS],
+                             [11_990, 6_890 + 1_100, 660 + run, 370 + run])
 
     # Deliberate faults: each must move a figure held above.
 
@@ -135,6 +148,28 @@ class HeldAgainstTheMeasured(unittest.TestCase):
             # A word's offset takes a byte and seldom more; every passage's text is in the documents.
             self.assertTrue(1 <= s.offsets / s.tokens < 1.02, s.name)
             self.assertTrue(0 < s.documents - s.window_text - s.markdown_text < 50 * s.passages, s.name)
+
+    def test_the_ladders_peaks_are_the_reports(self):
+        # Held against the stage's own record, so that a slip in copying a measured figure is seen.
+        builds = json.loads((REPO / "benchmarks" / "ladder" / "1gb" / "report.json").read_text(encoding="utf-8"))["builds"]
+        way_a, way_b, way_c = ([row["peak_footprint_bytes"] / model.MIB for row in build["rows"]] for build in builds)
+        self.assertEqual([round(peak, 1) for peak in way_a], [row[3] for row in model.BATCHES_MEASURED])
+        self.assertEqual({s.name: measured for s, measured in model.BUILDS_MEASURED},
+                         {"100 MB": 601.3, "537 MB": round(way_c[0], 1), "1 GB": round(way_b[0], 1)})
+
+    def test_the_other_measured_peaks(self):
+        # These stand in the task file only: this pins them against a slip in the model, not in the copying.
+        self.assertEqual(model.CHANGES_MEASURED, ((model.HUNDRED_MB, 55.2), (model.ONE_GB, 500.0)))
+        self.assertEqual((model.HOST_BATCHES_MEASURED, model.TESTER_MEASURED), ((812.8, 1_947.6), (1_134.3, 1_239.0)))
+
+    def test_the_first_batch_with_this_tasks_host_does_not_fit(self):
+        # 2.4 is another program's figure. The misfit is told on the page and held here.
+        first, second = (value / model.MIB / measured for value, measured in zip(model.host_batches(), model.HOST_BATCHES_MEASURED))
+        self.assertEqual((round(first, 2), round(second, 2)), (1.15, 1.00))
+
+    def test_the_testers_runs_without_a_host(self):
+        build, update = (value / model.MIB / measured for value, measured in zip(model.testers(), model.TESTER_MEASURED))
+        self.assertEqual((round(build, 2), round(update, 2)), (.99, .96))
 
     def test_builds_are_explained_within_five_in_a_hundred(self):
         for s, measured in model.BUILDS_MEASURED:
@@ -180,11 +215,29 @@ class ThePagesFigures(unittest.TestCase):
 
     def test_peaks(self):
         self.assertEqual(self.figures(model.build_peak), {
-            "today": (595, 5_735, 57_680), "early": (383, 3_712, 37_099), "runs": (288, 373, 2_973), "pieces": (279, 282, 326)})
+            "today": (595, 5_735, 57_680), "early": (386, 3_712, 37_099), "runs": (288, 373, 2_973), "pieces": (279, 282, 326)})
         self.assertEqual(self.figures(model.update_peak), {
             "today": (1_164, 2_008, 7_775), "early": (415, 902, 6_086), "runs": (298, 400, 3_174), "pieces": (278, 282, 317)})
         self.assertEqual(self.figures(model.fold_peak), {
             "today": (80, 753, 7_391), "early": (62, 600, 5_935), "runs": (45, 318, 3_150), "pieces": (34, 38, 75)})
+
+    def test_the_bound_and_how_far_each_option_reaches(self):
+        self.assertEqual(model.BOUND, 536_870_912)          # 512 MiB and not 512 MB
+        reaches = {o: tuple(round(model.reach(f, o) / 1e9, 2) for f in (model.build_peak, model.update_peak, model.fold_peak))
+                   for o in model.OPTIONS}
+        self.assertEqual(reaches, {"today": (.09, .04, .68), "early": (.14, .12, .85), "runs": (1.72, 1.54, 1.62),
+                                   "pieces": (47.77, 59.23, 117.22)})
+
+    def test_what_is_written(self):
+        mb = lambda option, *stages: round(model.written(option, *stages) / 1e6)
+        self.assertEqual([mb(o, model.ONE_GB) for o in model.OPTIONS], [1_871, 1_871, 4_308, 4_308])
+        self.assertEqual([mb(o, model.ONE_GB, model.batch_of(model.ONE_GB)) for o in model.OPTIONS], [2_663, 2_663, 2_919, 2_919])
+
+    def test_other_line_ends(self):
+        self.assertEqual(self.figures(model.dear_build), {
+            "today": (639, 6_194, 62_272), "early": (492, 4_779, 47_774), "runs": (360, 445, 2_973), "pieces": (351, 353, 398)})
+        self.assertEqual(self.figures(model.dear_update), {
+            "today": (1_164, 2_008, 7_775), "early": (522, 1_042, 6_226), "runs": (369, 471, 3_174), "pieces": (350, 354, 389)})
 
     def test_only_pieces_stays_within_the_bound_at_both_sizes(self):
         for figure in (model.build_peak, model.update_peak, model.fold_peak):
