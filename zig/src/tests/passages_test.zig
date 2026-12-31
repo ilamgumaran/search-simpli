@@ -465,6 +465,49 @@ test "collapse: a result found by its name alone is never collapsed and never a 
     try std.testing.expectEqual(std.mem.count(u8, content_plain, "\n") - 1, std.mem.count(u8, content, "\n"));
 }
 
+// ------------------------------------------------------------ S6-T94: a body score lost beside the title part
+
+test "collapse under content: a copy leaves when its body score is lost in the sum with the title part (S6-T94)" {
+    // Two files with every name word of the question and one long text (500
+    // words, `ledger` once) among one-word files that all hold `ledger`. Its
+    // rarity, and so the body score, falls as the files grow: beside a title
+    // part near 50 a body score under 1.9e-6 vanishes in the f32 sum. With the
+    // 1,500 files everyone sees it does not; with the 1,000 more of the label
+    // it does.
+    const a = std.testing.allocator;
+    var arena_state = std.heap.ArenaAllocator.init(a);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const stem = "quillon-brastle-vexmoor-tandrel-ospiry-fennick-golvane-drumlet";
+    const long = "ledger" ++ " k" ** 499 ++ "\n";
+    const set = try arena.alloc(File, 2500);
+    set[0] = .{ .root = "home", .path = "alpha/" ++ stem ++ ".md", .text = long };
+    set[1] = .{ .root = "home", .path = "beta/" ++ stem ++ ".md", .text = long };
+    set[2] = .{ .root = "home", .path = "quillon-strayx.md", .text = "ledger\n" };
+    for (set[3..], 3..) |*f, i| f.* = .{
+        .root = "home",
+        .path = try std.fmt.allocPrint(arena, "note{d}-slip.md", .{i}),
+        .text = "ledger\n",
+        .labels = if (i < 1500) "" else "[\"tenant:acme\"]",
+    };
+    var fixture = try Fixture.open(set);
+    defer fixture.close();
+    const question = "ledger quillon brastle vexmoor tandrel ospiry fennick golvane drumlet";
+    const want = "home/alpha/" ++ stem ++ ".md:1-1 also[home:home/beta/" ++ stem ++ ".md:1]\n" ++
+        "home/quillon-strayx.md:1-1 also[";
+    for ([_][]const u8{
+        "{\"retrieval_mode\":\"lexical\",\"collapse\":\"exact\"}",
+        "{\"retrieval_mode\":\"lexical\",\"collapse\":\"exact\",\"principal_labels\":[\"tenant:acme\"]}",
+    }) |options| {
+        const got = try fixture.lines(question, 2, options);
+        defer a.free(got);
+        std.testing.expect(std.mem.startsWith(u8, got, want)) catch |err| {
+            std.debug.print("options {s}\n{s}\n", .{ options, got });
+            return err;
+        };
+    }
+}
+
 // ------------------------------------------------------------ rework, ruling R2: hidden chunks are not read
 
 test "collapse: hidden copies change neither the answer nor the work done (rework, ruling R2)" {

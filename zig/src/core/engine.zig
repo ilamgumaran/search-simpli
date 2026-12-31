@@ -496,7 +496,11 @@ pub const Engine = struct {
                 var titled = try title_field.Titled(postings.SparseScorer).init(allocator, &scorer, field, parts, engine.documents, options);
                 defer titled.deinit(allocator);
                 const results = try hybrid.searchSparseTraced(title_field.Titled(postings.SparseScorer), allocator, &titled, query_vector, engine.documents, result_output, options, trace);
-                for (results) |*result| result.title_score = titled.titleOf(result.document_index);
+                for (results) |*result| {
+                    result.title_score = titled.titleOf(result.document_index);
+                    // S6-T94: the body's own score, for `passages.takesPart`.
+                    if (result.title_score != null) result.body_matched = scorer.scoreOf(result.document_index) > 0;
+                }
                 return results;
             }
         };
