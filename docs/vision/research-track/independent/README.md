@@ -32,6 +32,10 @@ These are the independent reviewer's research priorities only. Existing [design 
 
 For ongoing work, add dated research records here in review branches and use pull requests to make them reviewable. Keep related Git discussion links, and avoid duplicating the implementing agent's independent research pages. The maintainer chooses which to implement, one at a time.
 
+## 30 December: writer-only metadata must be incremental too
+
+[Bounded writer-state updates](2026-12-30-bounded-writer-state.md) follows the S8-T58 finding that rewriting whole read-file state erodes the bound on compaction. Two invented probes compare plain page copy against bounded transaction logging and dirty-page checkpointing, and check logical replay with pinned roots. The log saves more on hot batches than clustered batches; it is not necessarily worth added recovery complexity. Request actual section sizes, one atomic snapshot root, physical crash/retention tests and simpler page-copy baseline in Thursday's HYP-2 design. Do not adopt a layout or alter HYP-2 marks.
+
 ## 28 December update: current priorities and follow-up records
 
 The maintainer prioritized true incremental index updates before optimizing the full-generation rewrite (PR 39 comment 8136283436). The order below supersedes the initial research queue above for upcoming independent checks only, not the project's implementation decisions or registered marks. The new [research agenda](../../../../research/agenda.md) and [restated vision](../../the-statement-of-27-december.md) guide the objective.
