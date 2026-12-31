@@ -203,7 +203,7 @@
     | Medical records, bpref | 100,866 | 37.69 | 38.93 | 38.83 |
 
     Only on WSJ is skip-gram surely better than the best count table *(published)*. The gains over plain are under 1.6 points everywhere *(arithmetic)*.
-  - CK16 points the other way: with both made from the same 380M words, the count table gave +13.8 % MAP and word2vec +5.2 % *(published)*.
+  - CK16 points the other way: with both made from the same 380M words of other news, not from the searched texts, the count table gave +13.8 % MAP and word2vec +5.2 % *(published)*.
   - Nothing of the kind was found under about 100,000 documents.
   - M14 trained random indexing and word2vec on the same clinical corpus (64M words, 39M without stop words). The task was finding similar care episodes, not expansion; 20 questions. MAP: word2vec 0.1768; Lucene 0.1379; random indexing from the texts alone 0.0911 to 0.1187, *below plain Lucene*. The 0.3261 of the handed-in page belongs to a variant taught with the clinicians' diagnosis codes, from which the relevance was also judged *(published; verifier)*.
   - AM16 compared word2vec expansion with mutual-information expansion counted on the collection (Indri, Jelinek-Mercer; four CLEF medical collections). The vectors were trained on other and far more text, 400M words, so it is not like against like. MAP *(published; read by the verifier from the rendered page)*:
@@ -215,7 +215,7 @@
     | Image2012 (306,530 short, 22) | 0.1862 | 0.1920 | 0.1974 | 0.2036 |
     | Case2011 (55,634 long, 10) | 0.1128 | 0.1256 | 0.1360 | 0.1634 |
 
-    Image2010 is about 4.8M words *(arithmetic, 77,495 × 62)*: the smallest count table in search seen here, +7 % *(arithmetic)*, not said to be sure.
+    Image2010 is about 4.8M words *(arithmetic, 77,495 × 62)*; the counted table gained 7 % there *(arithmetic)*, not marked as sure.
 
 **Global against local** (local = mined from the first results at question time). *XC96's figures below are* **[check]**: *the verifier opened no lawful copy; baseline gains and counts of harm agree with [sources 7](sources-7-a-small-layer-of-meaning.md).*
 - **XC96, TREC4, 11-point average precision, retriever INQUERY** *(published)*: baseline 25.2; PhraseFinder 26.0; local feedback (top 10 documents) 27.9; local context analysis (top 100 passages) 31.1, which is +23.5 %.
