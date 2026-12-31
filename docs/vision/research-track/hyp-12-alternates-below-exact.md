@@ -29,7 +29,7 @@ It is a proposal. The first look on this page cannot make it hold or fail: it us
 | Rule | What the page of k shows |
 | --- | --- |
 | **R1, joined** | E unchanged, then the new passages in X's order |
-| **R2, places kept** | The first k − m of E, then the m best new passages. If fewer are new, E fills the page. If E has fewer than k − m, new passages fill it |
+| **R2, places kept** | The first k − m of E, then the m best new passages. If fewer are new, E's next passages fill the page, before the new ones. If E has fewer than k − m, new passages fill it |
 | **R3, a lower weight** | The first k by `S'`. **With a ceiling:** every passage of E stands before every new one, and `S'` orders each of the two groups. **Without:** one order by `S'` |
 
 A tie goes to the passage that stands first in E, then to the smaller identifier.
