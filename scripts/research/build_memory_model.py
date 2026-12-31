@@ -108,9 +108,14 @@ NUMBER = 4                  # one number a passage: a length, a new place
 # less the texts, at 100 MB. 336: its entries in four lists of exact size (code).
 FILE_READ = 980
 FILE_LISTS = 336
-# A file of the generation before, in an update (code): the work table (249 bytes a slot, 1.78 slots
-# a file at 1 GB), its paths and digest, its places in the four lists, the source table and the profile.
-FILE_CARRIED = 1_060
+# A file of the generation before, in an update: the work table, its paths and digest, its places in the
+# lists, the source table and the profile. Read from the code it is about 1,060; measured at a change of one
+# file at 1 GB, once the passages are counted off, it is about 1,450 (at 100 MB 1,260). The measured one is used.
+FILE_CARRIED = 1_450
+WALK = 16                   # a passage before, during the merge: where its places and its offsets stand
+# The small sections (source, profile, state, names) are made in lists that grow in the arena, which keeps
+# what they outgrew: 2.5 times their size at a change of one file at 1 GB (measured; 0.9 at 100 MB).
+SMALL_MADE = 2.5
 # The list of passages of a fresh build starts at 64 and grows by half in an arena, which keeps
 # every list it outgrew.
 FIRST_LIST = 64
@@ -164,22 +169,32 @@ def today_build(s: Stage) -> dict:
         "words sorted": base + (WORD_ID + PAIR) * s.tokens + s.offsets + (NAME + 2 * RANKS) * s.terms,
         "lists made": base + PAIR * s.tokens + s.offsets + (NAME + RANKS) * s.terms + index + s.positions,
         "lexical section made": base + index + s.documents + s.lexical + s.lengths + s.coded + s.dictionary,
-        "published": base + index + s.total + NAMES_FILE * s.files,
+        "published": base + index + s.total + (SMALL_MADE - 1) * s.small + NAMES_FILE * s.files,
     }
 
 
 def index_side(s: Stage, grows=True) -> float:
     """What an update holds for the generation before, whatever the batch: records decoded, records
-    of the new generation, sources, lengths and maps, and the tables of files. A batch that adds more
+    of the new generation, sources, lengths and maps, the merge's walk and the tables of files. A batch that adds more
     than 64 passages makes both lists of the new generation outgrow their first size."""
     lists = (DOCUMENT + SOURCE) * (2 if grows else 1)
-    return (DOCUMENT + HEX_ID + lists + 3 * NUMBER) * s.passages + FILE_CARRIED * s.files
+    return (DOCUMENT + HEX_ID + lists + 3 * NUMBER + WALK) * s.passages + FILE_CARRIED * s.files
+
+
+def after_merge(s: Stage, grows=True) -> float:
+    """The index's side once the merge has let its numbers go, while the small sections are made."""
+    return index_side(s, grows) - (2 * NUMBER + WALK) * s.passages + SMALL_MADE * s.small
+
+
+def batch_kept(b: Stage) -> float:
+    """What stays of a batch to the end of an update: its text, the cutter's lists and copies, its passages and files."""
+    return (b.text + LINE_ENTRY * b.text / LINE + 2 * b.window_text + b.markdown_text
+            + (DOCUMENT + HEX_ID + SOURCE) * b.passages + (FILE_READ + FILE_LISTS) * b.files)
 
 
 def batch_side(b: Stage) -> dict:
     """What an update holds for its batch, at two moments. The token lists stay through the merge."""
-    text = (b.text + LINE_ENTRY * b.text / LINE + 2 * b.window_text + b.markdown_text
-            + (DOCUMENT + HEX_ID + SOURCE) * b.passages + (FILE_READ + FILE_LISTS) * b.files + b.term_text)
+    text = batch_kept(b) + b.term_text
     lists = (TOKEN + PAIR) * b.tokens + 2 * b.offsets + (NAME + RANKS + TERM) * b.terms + POSTING * b.postings + 2 * b.positions
     sort = (TOKEN + WORD_ID + PAIR) * b.tokens + b.offsets + (NAME + 2 * RANKS) * b.terms
     return {"words sorted": text + sort, "lists made": text + lists}
@@ -192,7 +207,9 @@ def host_side(text) -> float:
 def today_update(s: Stage, b: Stage, host=True) -> float:
     """The peak of an update of index `s` by a batch `b`, in the host's process or alone."""
     grows = b.passages > 64
-    return PROCESS + index_side(s, grows) + max(batch_side(b).values()) + (host_side(b.text) if host else 0)
+    merge = index_side(s, grows) + max(batch_side(b).values())
+    end = after_merge(s, grows) + batch_kept(b) + (NAMES_FILE * (s.files + b.files) if grows else 0)
+    return PROCESS + max(merge, end) + (host_side(b.text) if host else 0)
 
 
 def today_fold(s: Stage) -> float:
@@ -231,7 +248,7 @@ def runs_build(s: Stage) -> dict:
     return {
         "a run": tables + NUMBER * s.passages + one_run(s, s.text),
         "the join": tables + NUMBER * s.passages + JOIN_FIXED,
-        "names and small sections": tables + s.small + NAMES_FILE * s.files,
+        "names and small sections": tables + SMALL_MADE * s.small + NAMES_FILE * s.files,
     }
 
 
@@ -242,15 +259,16 @@ def pieces_build(s: Stage) -> dict:
 
 def early_update(s: Stage, b: Stage) -> float:
     """Today's tables of the index; the batch's words numbered at once and its working memory let go."""
-    batch = (b.text + (FILE_READ + FILE_LISTS) * b.files + (DOCUMENT + HEX_ID + SOURCE) * b.passages + b.term_text
-             + (WORD_ID + PAIR) * b.tokens + b.offsets + (NAME + 2 * RANKS) * b.terms)
-    return PROCESS + index_side(s, grows=False) + batch
+    kept = b.text + (FILE_READ + FILE_LISTS) * b.files + (DOCUMENT + HEX_ID + SOURCE) * b.passages
+    words = b.term_text + (WORD_ID + PAIR) * b.tokens + b.offsets + (NAME + 2 * RANKS) * b.terms
+    end = after_merge(s, grows=False) + NAMES_FILE * (s.files + b.files)
+    return PROCESS + kept + max(index_side(s, grows=False) + words, end)
 
 
 def runs_update(s: Stage, b: Stage) -> float:
     """The batch in runs, the index read in step; tables of files stay."""
     tables = PROCESS + FILE_CARRIED * s.files + (FILE_READ + FILE_LISTS) * b.files + 2 * NUMBER * (s.passages + b.passages)
-    return tables + max(one_run(b, b.text), JOIN_FIXED, s.small + NAMES_FILE * (s.files + b.files))
+    return tables + max(one_run(b, b.text), JOIN_FIXED, SMALL_MADE * s.small + NAMES_FILE * (s.files + b.files))
 
 
 def pieces_update(s: Stage, b: Stage) -> float:
@@ -260,7 +278,7 @@ def pieces_update(s: Stage, b: Stage) -> float:
 def runs_fold(s: Stage) -> float:
     p = small_part(s)
     files, passages = s.files + p.files, s.passages + p.passages
-    return PROCESS + FILE_CARRIED * files + 2 * NUMBER * passages + max(JOIN_FIXED, s.small + NAMES_FILE * files)
+    return PROCESS + FILE_CARRIED * files + 2 * NUMBER * passages + max(JOIN_FIXED, SMALL_MADE * s.small + NAMES_FILE * files)
 
 
 def pieces_fold(s: Stage) -> float:
@@ -357,10 +375,18 @@ def batches():
 MOMENTS_MEASURED = {"texts read": 1_020.0, "passages cut, words numbered": 3_154.3, "words sorted": 4_623.4,
                     "lists made": 5_737.2, "lexical section made": 5_788.6, "published": 5_729.7}
 
+# And a true change of one file, some 5 kB of text in the request, the host's process with it. MiB.
+CHANGES_MEASURED = ((HUNDRED_MB, 55.2), (ONE_GB, 500.0))
+ONE_FILE = 5_000
+
+
+def one_change(s: Stage) -> float:
+    return today_update(s, part_of(s, ONE_FILE))
+
 
 def slope(s: Stage, grows=True) -> float:
     """MiB an update holds for each MB of text already in the index."""
-    return index_side(s, grows) / MIB / (s.text / 1e6)
+    return (index_side(s) if grows else after_merge(s, grows=False)) / MIB / (s.text / 1e6)
 
 
 # --- Printing ------------------------------------------------------------------------------
@@ -388,6 +414,9 @@ def main():
     print("\n| Batch | In the index before, MB | Model, MiB | Measured | Model / measured |\n| ---: | ---: | ---: | ---: | ---: |")
     for number, text, value, measured in batches():
         print(f"| {number} | {text:,.0f} | {value:,.0f} | {measured:,.1f} | {value / measured:.2f} |")
+    print("\n| One file changed in | Model, MiB | Measured | Model / measured |\n| --- | ---: | ---: | ---: |")
+    for s, measured in CHANGES_MEASURED:
+        print(f"| {s.name} | {one_change(s) / MIB:,.0f} | {measured:,.1f} | {one_change(s) / MIB / measured:.2f} |")
     print(f"\nMiB for each MB already in the index: {slope(ONE_GB):.2f} for a batch that adds, "
           f"{slope(ONE_GB, False):.2f} for a small change")
     print("\n## Today's build, moment by moment, MiB\n\n| Moment | " + " | ".join(s.name for s in STAGES)
