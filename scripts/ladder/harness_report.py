@@ -200,6 +200,10 @@ def markdown(report: dict) -> str:
                     _cell(r["latency_s"]["p50"], 0.001), _cell(r["latency_s"]["p95"], 0.001),
                     _cell(r["latency_s"]["p99"], 0.001),
                     _cell((r.get("queue_wait_s") or {}).get("p95"), 0.001)] for r in report["load"]])
+    if not old and report["figures"]["kinds_by_sort"]["facts"]:
+        out += ['With kinds of both sorts in a load, "some places found" adds an answer that found a witness of a fact '
+                'said twice to one that found one of two facts needed, and "all places found" holds the kind with a fact '
+                'in no file when only its present fact was found.', ""]
     out += ["## Gates at zero", ""]
     out += _table(["gate", "failures", "over", "verdict"],
                   [[k, v["count"], v["over"], v["verdict"]] for k, v in report["gates_at_zero"].items()])

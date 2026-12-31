@@ -162,7 +162,8 @@ asked once, and the report says of it only that a reply came.
 At zero from the first run (the maintainer's word of 27 December 2026):
 
 - an answer, to a question of one expected place, that does not hold it in the first ten results, or to a question of
-  two places that holds neither (counted over answers, so a question asked twice counts twice). A place is held only when the results that read back, and that the
+  two places that holds neither (counted over answers, so a question asked twice counts twice). The kinds of two
+  different facts are not in this gate, the one with a fact in no file among them though it has one place. A place is held only when the results that read back, and that the
   caller may see, together hold **every** line of it. For a fact that is only in a file's name the figure is *file
   found*: a name is a way to a file, not evidence of a fact;
 - a citation whose passage is not **equal in the engine's form** to the cited lines of an eligible file of the

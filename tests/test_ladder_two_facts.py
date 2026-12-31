@@ -108,6 +108,14 @@ class Words(unittest.TestCase):
         table = page.split("## Load", 1)[1].split("## Figures (not gates)", 1)[0]
         self.assertNotRegex(table, r"\| (part|whole) \|")
 
+    def test_a_line_under_the_load_table_says_what_the_mixed_counts_hold(self):
+        report = a_report()
+        said = 'With kinds of both sorts in a load, "some places found" adds'
+        self.assertNotIn(said, hrep.markdown(report))  # one sort only: nothing is added together
+        report["figures"]["kinds_by_sort"]["facts"] = ["two_facts_one_name"]
+        load = hrep.markdown(report).split("## Load", 1)[1].split("## Gates at zero", 1)[0]
+        self.assertIn(said, load)
+
     def test_the_new_form_requires_its_new_fields(self):
         for name in ("two_places", "kinds_by_sort"):
             report = a_report()

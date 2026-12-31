@@ -29,7 +29,7 @@ One fact said in two files, for comparison (**both witnesses / a witness / none*
 
 | Kind | first 1 | first 3 | first 10 | first 20, 30, 50 |
 |---|---|---|---|---|
-| `two_files` | 0 / 15 / 5 | 7 / 13 / 0 | 11 / 9 / 0 | 20 / 0 / 0 |
+| `two_files` | 0 / 5 / 15 | 7 / 13 / 0 | 11 / 9 / 0 | 20 / 0 / 0 |
 
 The rank of the lower-ranked place (**found** within the first k; no question had "the file there with another passage only"):
 
@@ -42,6 +42,6 @@ The rank of the lower-ranked place (**found** within the first k; no question ha
 ## What this does not show
 
 - **The new questions are worded close to their lines,** and each name is found nowhere else. Facts said in other words are not in these kinds; `two_files` holds one such line in each question.
-- At 100 MB each kind has about 20 near copies of its wording about other names. A larger corpus has more, and was not run.
+- At 100 MB there are 39 lines of each wording about other names for each fact asked (20 for the water wheel). A larger corpus has more, and was not run.
 - A passage that holds a fact is counted, whatever a reader would make of it. No model read anything.
 - For the missing kind, nothing here says whether a reader could tell that the second fact is absent.
