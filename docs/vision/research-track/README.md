@@ -37,6 +37,7 @@ It holds what others have published on eight questions that matter to this engin
 | [hyp-9-how-words-weigh.md](hyp-9-how-words-weigh.md) | Whether the small words of a question should weigh less than today. **Not to be opened by whoever writes questions for [set 1](../../../research/sets/set-1/README.md)** |
 | [hyp-10-the-readers-ceiling.md](hyp-10-the-readers-ceiling.md) | Whether a small local model answers better from the right passages than from today's first passages: the first trial here that reads a model's answers. **Not to be opened by whoever writes questions for [C0](../tasks/C0-held-out-evidence-set.md)** |
 | [independent/](independent/README.md) | The reviewing agent's own register of research and its records of scratch models, kept as it wrote them ([S8-T45](../../tasks/S8-T45.md)). Not adopted by standing here |
+| [what-a-small-reader-needs-in-published-work.md](what-a-small-reader-needs-in-published-work.md) | What the number, order, copies, near misses and wording of passages do to a small model's answers, and when it refuses; read for [S8-T76](../../tasks/S8-T76.md). **Not to be opened by whoever writes questions for [C0](../tasks/C0-held-out-evidence-set.md)** |
 | [benchmark-protocol.md](benchmark-protocol.md) | Total resources for each correctly grounded answer |
 | [papers.md](papers.md) | Three directions a paper could take, and what would end each |
 
