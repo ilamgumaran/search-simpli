@@ -77,8 +77,52 @@ class Ranks(unittest.TestCase):
         table = self.table([("z", 1)])
         self.assertEqual(table["at"]["50"]["no witness found"], 1)
 
+    def test_every_cut_off_is_its_own(self):
+        for rank, found in ((25, [False] * 4 + [True] * 2), (45, [False] * 5 + [True])):
+            table = self.table([("a", 5)] + filler(rank - 2) + [("b", 7)])
+            self.assertEqual([table["lower_place"][str(k)]["found"] == 1 for k in hk.CUTOFFS], found, rank)
+            self.assertEqual([table["at"][str(k)]["both witnesses found"] == 1 for k in hk.CUTOFFS], found, rank)
+
+    def test_another_passage_only_needs_the_file_of_every_place_not_held(self):
+        table = self.table([("a", 1)])  # neither place held, and only the first one's file is there
+        self.assertEqual(self.lower(table, 50), "not among them")
+
     def test_a_question_without_a_kept_answer_is_not_counted(self):
         self.assertEqual(hk.two_places([needle("n", "two_files", [place("a", 1), place("b", 1)])], {}), {})
+
+
+class Tables(unittest.TestCase):
+    """The rendered tables, row by row: the columns in the order of the cut-offs, each table under its own title."""
+
+    def test_a_row_of_each_table_under_its_title_and_headings(self):
+        needles, kept = [], {}
+        for rank in (2, 3, 10, 20, 30, 50):  # the later place's rank; each cut-off then has its own count
+            needles.append(needle("n%d" % rank, "two_files", [place("a", 5), place("b", 7)]))
+            kept["n%d" % rank] = rows(("a", 5), *filler(rank - 2), ("b", 7))
+        report = a_report()
+        report["figures"]["two_places"] = {"way a": hk.two_places(needles, kept)}
+        page = hrep.markdown(report)
+        head = ("| way | kind | questions | outcome | first 1 | first 3 | first 10 | first 20 | first 30 | first 50 |\n"
+                "|" + " --- |" * 10 + "\n")
+        counts = "| 0 | 2 | 3 | 4 | 5 | 6 |\n"
+        self.assertIn("### Places found\n\n" + head + "| way a | two_files | 6 | both witnesses found " + counts, page)
+        self.assertIn("### Rank of the lower-ranked place\n\n" + head + "| way a | two_files | 6 | found " + counts,
+                      page)
+
+
+class CommandLine(unittest.TestCase):
+    def test_the_generator_s_command_leaves_the_kinds_off(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "root"
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = gen_corpus.main(["--root", str(root), "--init-root", "--target-bytes", "250000",
+                                        "--scale", "200"])
+            if code:
+                self.skipTest("rule L4 refuses to write on a host this full")
+            corpus = root / ("250000-seed%d" % gen_corpus.SEED)
+            self.assertTrue(corpus.is_dir(), sorted(p.name for p in root.iterdir()))
+            self.assertNotIn("two_facts", made.rows(corpus, "manifest.jsonl")[0])
+            self.assertFalse([n for n in made.rows(corpus, "needles.jsonl") if n["kind"] in hc.FACT_KINDS])
 
 
 class Words(unittest.TestCase):
@@ -286,20 +330,102 @@ class Refusals(unittest.TestCase):
         self.needle("two_facts_two_names")["facts"][0]["answer"] = "Nobody"
         self.only("needle_answer")
 
-    def test_a_missing_fact_that_a_file_states(self):
-        needle = self.needle("two_facts_one_missing")
-        subject = needle["facts"][1]["subject"]
+    def plain_file(self, last: bool = False) -> tuple:
+        """(manifest, row, position) of an eligible file that no needle names."""
         manifest = made.rows(self.folder, "manifest.jsonl")
-        named = {p["path"] for n in self.needles for p in n["places"] + n.get("seen_in", [])}
-        row = next(r for r in manifest[1:] if r["status"] == "eligible" and r["path"] not in named
-                   and not r.get("duplicate_of"))
-        path = self.folder / "corpus" / row["path"]
-        data = path.read_bytes()
-        line = b"Somebody replaced the water wheel of the %s mill.\n" % subject.encode()
-        path.write_bytes(line + data[len(line):])  # the same size
-        row["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        named = {p["path"] for n in self.needles for p in n["places"] + n.get("seen_in", []) + n.get("superseded", [])}
+        found = [(i, r) for i, r in enumerate(manifest[1:]) if r["status"] == "eligible" and r["path"] not in named
+                 and not r.get("duplicate_of") and r["bytes"] > 200]
+        position, row = found[-1 if last else 0]
+        return manifest, row, position
+
+    def put(self, manifest: list, row: dict, data: bytes) -> None:
+        """New bytes of the same size for a file, and its digest in the manifest."""
+        self.assertEqual(len(data), row["bytes"])
+        (self.folder / "corpus" / row["path"]).write_bytes(data)
+        row["sha256"] = hashlib.sha256(data).hexdigest()
         made.write_rows(self.folder, "manifest.jsonl", manifest)
+
+    def state(self, text: str, last: bool = False) -> int:
+        """Write `text` over the start of a plain file; the file's position among the files."""
+        manifest, row, position = self.plain_file(last)
+        data = (self.folder / "corpus" / row["path"]).read_bytes()
+        line = text.encode() + b"\n"
+        self.put(manifest, row, line + data[len(line):])
+        return position
+
+    def change_line(self, place: dict, old: str, new: str) -> None:
+        """In the place's line, `old` for `new` of the same length."""
+        self.assertEqual(len(old), len(new))
+        manifest = made.rows(self.folder, "manifest.jsonl")
+        row = next(r for r in manifest[1:] if r["path"] == place["path"])
+        data = (self.folder / "corpus" / row["path"]).read_bytes()
+        span = data[place["first_byte"]:place["last_byte"] + 1]
+        self.assertEqual(span.count(old.encode()), 1)
+        self.put(manifest, row, data[:place["first_byte"]] + span.replace(old.encode(), new.encode())
+                 + data[place["last_byte"] + 1:])
+
+    def missing_subject(self) -> str:
+        return self.needle("two_facts_one_missing")["facts"][1]["subject"]
+
+    def test_a_missing_fact_that_a_file_states(self):
+        self.state("Somebody replaced the water wheel of the %s mill." % self.missing_subject())
         self.only("needle_missing_stated")
+
+    def test_a_missing_fact_stated_in_a_file_late_in_the_corpus(self):
+        position = self.state("Somebody replaced the water wheel of the %s mill." % self.missing_subject(), last=True)
+        self.assertGreater(position, 100)
+        self.only("needle_missing_stated")
+
+    def test_a_missing_fact_said_over_two_lines(self):
+        self.state("Somebody replaced the water wheel\nat the %s mill." % self.missing_subject())
+        self.only("needle_missing_stated")
+
+    def test_a_missing_fact_stated_in_the_present_fact_s_own_line(self):
+        self.needle("two_facts_one_missing")["facts"][1]["words"] = ["mill"]
+        self.only("needle_missing_stated")
+
+    def test_both_facts_of_a_question_in_one_file(self):
+        manifest = made.rows(self.folder, "manifest.jsonl")
+        for needle in (n for n in self.needles if n["kind"] == "two_facts_one_name"):
+            first, second = needle["places"]
+            line = (self.folder / "corpus" / second["path"]).read_bytes()[second["first_byte"]:second["last_byte"] + 1]
+            row = next(r for r in manifest[1:] if r["path"] == first["path"])
+            lines = (self.folder / "corpus" / first["path"]).read_bytes().split(b"\n")
+            for number, old in enumerate(lines, 1):
+                if number != first["first_line"] and len(old) >= len(line):
+                    lines[number - 1] = line.ljust(len(old))
+                    start = sum(len(x) + 1 for x in lines[:number - 1])
+                    second.update(path=first["path"], first_line=number, last_line=number, first_byte=start,
+                                  last_byte=start + len(old) - 1)
+                    second_stage = row["stage"]
+                    needle["stage"] = max(needle["stage"], second_stage, key=["100MB", "1GB", "10GB"].index)
+                    self.put(manifest, row, b"\n".join(lines))
+                    return self.only("needle_fact")
+        self.fail("no file of a place has a line long enough")
+
+    def test_a_place_whose_line_states_the_fact_about_another_name(self):
+        needle = self.needle("two_facts_two_names")
+        self.change_line(needle["places"][0], needle["facts"][0]["subject"], needle["facts"][1]["subject"])
+        self.only("needle_fact")
+
+    def test_a_question_of_one_name_with_two_subjects(self):
+        needle = self.needle("two_facts_one_name")
+        self.change_line(needle["places"][1], needle["facts"][1]["subject"], "Qaqaqaqa")
+        needle["facts"][1]["subject"] = "Qaqaqaqa"
+        self.only("needle_fact")
+
+    def test_a_question_of_two_names_with_one_subject(self):
+        needle = self.needle("two_facts_two_names")
+        self.change_line(needle["places"][1], needle["facts"][1]["subject"], needle["facts"][0]["subject"])
+        needle["facts"][1]["subject"] = needle["facts"][0]["subject"]
+        self.only("needle_fact")
+
+    def test_the_other_fact_s_answer_in_the_second_place(self):
+        needle = self.needle("two_facts_one_name")
+        needle["facts"][0]["answer"] = needle["facts"][0]["subject"]  # both lines name the ferry
+        self.only("needle_other_fact")
+        self.assertEqual(self.checked().counts["needle_other_fact"], 1)
 
     def test_a_missing_fact_whose_words_are_not_in_the_lines_listed(self):
         self.needle("two_facts_one_missing")["facts"][1]["words"].append("zeppelin")

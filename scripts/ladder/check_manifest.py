@@ -36,7 +36,7 @@ KINDS = {
     "needle_label": "a labelled needle and its file's label differ",
     "needle_fact": "a needle of two facts whose facts and places do not agree",
     "needle_other_fact": "a place of one fact holds the other fact's answer",
-    "needle_missing_stated": "a file states a fact that a needle calls missing",
+    "needle_missing_stated": "a line names a missing fact's subject and is not the present fact's line, or states it",
 }
 
 # Words of a question that any text holds; an unanswerable question's other
@@ -179,11 +179,12 @@ def check_needles(top: Path, corpus: Path, listed: dict, order: list, report: Re
             report.fault("needle_answer", f"{needle_id}: lines and bytes of {place['path']} differ")
         return text
 
-    absent = []  # (needle id, subject, words) of the facts that no file may state
+    absent = []  # (needle id, subject, words, lines of the present facts) of the facts that no file may state
 
     def facts_of(needle: dict) -> None:
-        """A needle of two facts: each place states the one it names and not the other; the missing fact has no place,
-        its words stand in the lines listed for it, and (below) no file states it."""
+        """A needle of two facts: one subject or two, as its kind says; two places lie in two files; each place names
+        the subject of its fact, states it and not the other; the missing fact has no place, its words stand in the
+        lines listed for it, and (below) its subject stands in no line but the present fact's."""
         name = needle["id"]
         facts = {fact["id"]: fact for fact in needle.get("facts", ())}
         gone = [fact for fact in facts.values() if fact.get("missing")]
@@ -191,11 +192,21 @@ def check_needles(top: Path, corpus: Path, listed: dict, order: list, report: Re
         if (len(facts) != 2 or len(gone) != (needle["kind"] == "two_facts_one_missing")
                 or placed != {i for i, fact in facts.items() if not fact.get("missing")}):
             report.fault("needle_fact", f"{name}: facts {sorted(facts)}, places of {sorted(map(str, placed))}")
+        subjects = {fact["subject"].lower() for fact in facts.values()}
+        if len(subjects) != (2 if needle["kind"] == "two_facts_two_names" else 1):
+            report.fault("needle_fact", f"{name}: {len(subjects)} subject(s) in a {needle['kind']}")
+        paths = [place["path"] for place in needle["places"]]
+        if len(set(paths)) != len(paths):
+            report.fault("needle_fact", f"{name}: two places in one file")
+        present = set()  # (path, line) of the facts that are there
         for place in needle["places"]:
             own = facts.get(place.get("fact"))
             text = lines_at(name, place)
+            present.update((place["path"], n) for n in range(place["first_line"], place["last_line"] + 1))
             if text is None or own is None:
                 continue
+            if own["subject"].lower() not in re.findall(r"\w+", text.decode("utf-8", "replace").lower()):
+                report.fault("needle_fact", f"{name}: {place['path']} does not name the subject of {own['id']}")
             if not own["answer"] or own["answer"].encode("utf-8") not in text:
                 report.fault("needle_answer", f"{name}: {place['path']} lines {place['first_line']}")
             for other in facts.values():
@@ -206,7 +217,7 @@ def check_needles(top: Path, corpus: Path, listed: dict, order: list, report: Re
             missing = {w.lower() for w in fact["words"]} - set(re.findall(r"\w+", text.decode("utf-8", "replace").lower()))
             if missing:
                 report.fault("needle_words", f"{name}: {sorted(missing)}")
-            absent.append((name, fact["subject"].lower(), {w.lower() for w in fact["words"]}))
+            absent.append((name, fact["subject"].lower(), {w.lower() for w in fact["words"]}, present))
 
     for needle in read_jsonl(top / "needles.jsonl"):
         report.needles += 1
@@ -248,10 +259,10 @@ def check_needles(top: Path, corpus: Path, listed: dict, order: list, report: Re
                 continue
             data = data_of(path).lower()
             here = [a for a in absent if a[1].encode("utf-8") in data]
-            for line in data.decode("utf-8", "replace").split("\n") if here else ():
+            for number, line in enumerate(data.decode("utf-8", "replace").split("\n"), 1) if here else ():
                 held = set(re.findall(r"\w+", line))
-                for name, subject, words in here:
-                    if subject in held and words <= held:
+                for name, subject, words, present in here:
+                    if subject in held and (words <= held or (path, number) not in present):
                         report.fault("needle_missing_stated", f"{name}: {path}")
 
 

@@ -228,7 +228,8 @@ nought: a missing or unlisted file, a wrong size or digest, bytes repeated
 without being declared, a control counted as eligible, a wrong stage, too few
 eligible bytes, a needle whose lines do not hold its answer, a needle whose
 stage is too small, a bad place, a missing word or a wrong label; for a needle of two facts, also facts and places that
-do not agree, a place that holds the other fact's answer, and a missing fact that some file states (a line with its
-subject and all its words). It compares
+do not agree (two places lie in two files, each names the subject of its fact, and the facts have one subject or two as
+the kind says), a place that holds the other fact's answer, and a missing fact that some file may state: its subject
+stands in a line other than the present fact's, or a line holds its subject and all its words. It compares
 files with the manifest; a manifest and files changed together to agree are
 caught only where a rule above is broken.
