@@ -67,10 +67,13 @@ def list_of(model, text: str, factor: float | None = None):
 
 def units(model, text: str, factor: float | None = None) -> dict:
     """`held` and `asked` as HYP-7's page defines them and says a unit is read, from the same `Model`.
-    With `factor`, a listed word's weight takes it."""
+    With `factor`, a listed word's weight takes it; no factor where every word of the question is listed,
+    as for the list (word_weights.weighed)."""
     tokens = core.tokenize(text)
     groups = model.groups(tokens) if tokens else {}
     held, none = [], []
+    if factor is not None and all(w in words.LISTED for w in tokens):
+        factor = None
     for word in sorted(set(tokens)):        # two words with the same forms count twice
         g = 1.0 if factor is None else words.weight_of(word, factor, words.LISTED, frozenset())
         present = [(m, w) for m, w in model.members(word, groups) if model.df.get(m, 0) > 0]
@@ -278,6 +281,12 @@ def lists_bytes(model, texts) -> bytes:
     return json.dumps(out, separators=(",", ":")).encode("utf-8")
 
 
+def held_zero(depth, half: str) -> int:
+    """The counted questions of a half (a right passage in the list) whose `held` is 0."""
+    return sum(bool(table[0]) and seen.units["held"] == 0
+               for table, seen in zip(depth.tables(half, "decides"), depth.seen[half]))
+
+
 def checks_without_naming(parts) -> dict:
     """Checks 1 to 4, and the lists' half of check 5."""
     failed_lists, same = 0, True
@@ -312,6 +321,8 @@ def name(parts) -> tuple[dict, dict, dict]:
         record = {"checks": checks, "units_judged": units_judged, "settings": sum(
             len(c.settings) for c in next(iter(depths["whole"].values())).cuts),
             "counts": words.counts_of(parts),
+            "set": words.digests_of(parts),
+            "held_zero": {w: held_zero(d, "A") for w, d in depths["whole"].items()},
             "missed_by_the_list": {w: sum(not t[0] for t in d.tables("A", "decides"))
                                    for w, d in depths["whole"].items()},
             "depths": {label: named_of(depths[label], choices[label]) for label, _ in DEPTHS}}
@@ -568,6 +579,8 @@ def judge(root: Path, out: Path, named: Path, named_sha256: str, commit: str, lo
                        "worth_offering": all(aim_mark(aim, e) for e in per.values())}
     result = {"harm": harm_line(verdicts), "frozen_commit": commit, "named_sha256": named_sha256,
               "units_judged": units_judged, "counts": words.counts_of(parts), "parts": verdicts,
+              "set": words.digests_of(parts),
+              "held_zero": {p.name: held_zero(depths["whole"][p.name], "B") for p in parts},
               "changed_over_named": named_of(depths["whole"], {"balanced": swapped["balanced"]}),
               "sentence": sentence([v["verdict"] for v in verdicts.values()]), "other_aims": others}
     base.write_new(out / JUDGING_RECORD, result)

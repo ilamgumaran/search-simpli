@@ -250,3 +250,5 @@ Written down to be held against the result. The number is 1. The oracle is well 
 | *Short* or another aim is worth offering on both parts | A finding to be tried on new questions, and no pass |
 
 HYP-7's result is not changed by any of these, and its sets are not added to this one.
+
+*30 December 2026:* Points the page leaves open were fixed before any question of the set was read: S8-T51, ruling 10.

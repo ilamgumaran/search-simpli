@@ -5,6 +5,7 @@ measures, the choice of the factor and the marks; the two runs, their refusals a
 of the page's checks before anything counts, a planted fault that makes it fail."""
 
 import contextlib
+import hashlib
 import io
 import itertools
 import json
@@ -191,7 +192,9 @@ class Measures(unittest.TestCase):
 
     def test_interval_seed_and_place(self):
         import random
-        differences = {"writer-a": [0.1, -0.2, 0.3, 0.0], "writer-b": [0.2, 0.2, -0.1]}
+        uneven = random.Random("uneven")
+        differences = {name: [uneven.uniform(-0.4, 0.5) for _ in range(size)]
+                       for name, size in (("writer-a", 40), ("writer-b", 43))}
         got = script.interval(differences)
         r, drawn = random.Random(9), []
         for _ in range(10000):
@@ -199,7 +202,9 @@ class Measures(unittest.TestCase):
                              for n in ("writer-a", "writer-b")) / 2)
         drawn.sort()
         self.assertEqual((got["low"], got["high"]), (drawn[249], drawn[-250]))
-        self.assertAlmostEqual(got["mean"], (0.05 + 0.1) / 2)
+        self.assertNotIn(drawn[249], (drawn[248], drawn[250]))      # so that a place off by one shows
+        self.assertNotIn(drawn[-250], (drawn[-249], drawn[-251]))
+        self.assertAlmostEqual(got["mean"], sum(math.fsum(v) / len(v) for v in differences.values()) / 2)
 
     def test_the_choice(self):
         def row(f, gain, net):
@@ -242,7 +247,9 @@ class TheSet(Scratch):
                 if halves[writer, row["id"]] == "judging":
                     row["answers"] = "not to be read"
         spoilt = made.write_set(self.tmp / "spoilt", spoil)
-        self.assertEqual(script.dumps(script.tune(spoilt, self.out())), script.dumps(script.tune(self.set, self.out())))
+        spoilt_record, record = script.tune(spoilt, self.out()), script.tune(self.set, self.out())
+        self.assertNotEqual(spoilt_record.pop("set"), record.pop("set"))       # the file's digest, and no more
+        self.assertEqual(script.dumps(spoilt_record), script.dumps(record))
         self.assertRaises(script.Refused, script.load_set, spoilt, True)
 
     def test_a_pair_is_in_one_half(self):
@@ -260,6 +267,104 @@ class TheSet(Scratch):
         with self.assertRaises(script.Refused) as caught:
             script.load_set(spoilt)
         self.assertNotIn("same-words", str(caught.exception))
+
+
+class TheFreezeCheck(Scratch):
+    def faults(self, name, change=None, touch=None):
+        root = made.write_set(self.tmp / name, change)
+        if touch:
+            touch(root)
+        code, said, err = self.call("--set", root, "--check-set")
+        got = json.loads(said)
+        self.assertEqual((set(got), err), ({"passed", "faults"}, ""))
+        self.assertEqual(set(got["faults"]), set(script.FAULTS))
+        self.assertEqual(code, 0 if got["passed"] else 1)
+        return {k: v for k, v in got["faults"].items() if v}
+
+    def test_a_sound_set_passes_and_nothing_is_written(self):
+        before = sorted(p.name for p in self.tmp.rglob("*"))
+        code, said, _err = self.call("--set", self.set, "--check-set")
+        self.assertEqual((code, json.loads(said)["passed"]), (0, True))
+        self.assertEqual(sorted(p.name for p in self.tmp.rglob("*")), before)
+
+    def test_each_sort_of_fault(self):
+        def row(data, ident):
+            return next(r for r in data["questions"] if r["id"] == ident)
+
+        def planted(edit):
+            return lambda writer, data: edit(data) if writer == "writer-b" else None
+
+        cases = {
+            "answers_not_of_form": planted(lambda d: row(d, "about-01").update(answers="no list")),
+            "answer_missing": planted(lambda d: row(d, "about-02").update(answers=[])),
+            "pair_answer_count": planted(lambda d: row(d, "one-sided-01-2").update(
+                answers=row(d, "pair-02-1")["answers"])),
+            "mark_file_not_there": planted(lambda d: row(d, "about-03")["answers"][0].update(path="harbour/none.md")),
+            "mark_beyond_the_file": planted(lambda d: row(d, "about-04")["answers"][0].update(end_line=99)),
+            "pair_answers_share_a_passage": planted(lambda d: row(d, "pair-03-2").update(
+                answers=row(d, "pair-03-1")["answers"])),
+        }
+        for number, (sort, change) in enumerate(cases.items()):
+            self.assertEqual(self.faults(f"fault-{number}", change), {sort: 1}, sort)
+
+    def test_a_mark_in_no_passage(self):
+        def touch(root):
+            (root / "writer-a" / "files" / "harbour" / "blank.md").write_text("\n\n\n\n")     # a file without a passage
+
+        def change(writer, data):
+            if writer == "writer-a":
+                next(r for r in data["questions"] if r["id"] == "about-05")["answers"] = [
+                    made.place("harbour/blank.md", 2)]
+        self.assertEqual(self.faults("blank", change, touch), {"mark_in_no_passage": 1})
+
+    def test_it_takes_the_set_alone(self):
+        for argv in (["--out", self.out()], ["--judging-run"], ["--factor", 0.5], ["--frozen-commit", COMMIT]):
+            code, said, _err = self.call("--set", self.set, "--check-set", *argv)
+            self.assertEqual((code, said), (1, ""), argv)
+
+
+class TheSetsDigests(Scratch):
+    def by_hand(self, root):
+        lines = []
+        for writer in ("writer-a", "writer-b"):
+            for path in sorted((root / writer / "files").rglob("*")):
+                if path.is_file():
+                    lines.append((f"{writer}/files/{path.relative_to(root / writer / 'files').as_posix()}",
+                                  hashlib.sha256(path.read_bytes()).hexdigest()))
+        listed = "".join(f"{d}  {n}\n" for n, d in sorted(lines))
+        return {"questions_json_sha256": {w: hashlib.sha256((root / w / "questions.json").read_bytes()).hexdigest()
+                                          for w in ("writer-a", "writer-b")},
+                "files_list_sha256": hashlib.sha256(listed.encode()).hexdigest()}
+
+    def test_in_the_tuning_and_judging_records(self):
+        root = made.write_set(self.tmp / "digests")
+        (root / "writer-a" / "files" / ".hidden").write_text("not counted\n")
+        tuned, out = self.out(), self.out()
+        record = script.tune(root, tuned)
+        expected = self.by_hand(root)
+        listed = dict(expected)
+        (root / "writer-a" / "files" / ".hidden").write_text("still not\n")
+        self.assertEqual(script.digests_of(script.load_set(root)), record["set"])
+        judged = script.judge(root, out, record["chosen"], COMMIT, draws=100, say=lambda *a, **k: None)
+        self.assertEqual(judged["set"], record["set"])
+        self.assertEqual(record["set"]["questions_json_sha256"], listed["questions_json_sha256"])
+        (root / "writer-a" / "files" / ".hidden").unlink()
+        self.assertEqual(record["set"], self.by_hand(root))
+        self.assertEqual(json.loads((out / "hyp9-judging.json").read_text())["set"], record["set"])
+
+    def test_a_changed_file_or_question_changes_its_digest(self):
+        root = made.write_set(self.tmp / "changes")
+        first = script.digests_of(script.load_set(root))
+        path = sorted((root / "writer-b" / "files").rglob("*.md"))[0]
+        path.write_bytes(path.read_bytes() + b"one more line\n")
+        second = script.digests_of(script.load_set(root))
+        self.assertNotEqual(first["files_list_sha256"], second["files_list_sha256"])
+        self.assertEqual(first["questions_json_sha256"], second["questions_json_sha256"])
+        questions = root / "writer-a" / "questions.json"
+        questions.write_bytes(questions.read_bytes() + b"\n")
+        third = script.digests_of(script.load_set(root))
+        self.assertNotEqual(second["questions_json_sha256"]["writer-a"], third["questions_json_sha256"]["writer-a"])
+        self.assertEqual(second["files_list_sha256"], third["files_list_sha256"])
 
 
 class Harm(Scratch):
@@ -410,7 +515,8 @@ class PlantedFaults(Scratch):
         factor = self.chosen()
         out = self.out()
         with mock.patch.object(script, "weight_of", lambda word, factor, listed, protected: factor):
-            self.assertRaises(script.Refused, script.judge, self.set, out, factor, COMMIT)
+            with self.assertRaisesRegex(script.Refused, "check before anything counts failed"):
+                script.judge(self.set, out, factor, COMMIT)
             self.assertRaises(script.Refused, script.tune, self.set, self.out())
         self.assertFalse(out.exists())
 

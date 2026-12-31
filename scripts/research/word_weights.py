@@ -3,6 +3,7 @@
 
     word_weights.py --set DIR --out FOLDER
     word_weights.py --set DIR --out FOLDER --judging-run --factor F --frozen-commit HEX
+    word_weights.py --set DIR --check-set
 
 The page docs/vision/research-track/hyp-9-how-words-weigh.md is the
 specification. DIR is a set's folder in the form of research/sets/README.md:
@@ -18,6 +19,9 @@ and the commit of the frozen set, refuses if `hyp9-judging.json` is there, write
 that record (the marks and the verdict) before anything is printed, and then
 `hyp9-shown.json` (what the page shows and never judges). Of the judging half
 only counts and totals are printed or written.
+
+`--check-set` is for the task that freezes a set, never for a trial's run: it reads both parts with their
+marks, writes nothing, and prints yes or no with a count of faults by sort.
 
 Places where the page leaves something open are marked OPEN(n) and listed in the
 task file's Report.
@@ -95,6 +99,7 @@ class Part:
 
     def __init__(self, name, files: Path):
         self.name, self.files = name, files
+        self.questions_sha256 = None
         self.index = core.build_index(files)
         self.model = base.Model(self.index["chunks"])
         self.questions: list[Question] = []
@@ -135,14 +140,16 @@ def split_units(writer: str, units) -> dict[str, str]:
     return {u: TUNING if n < tune else JUDGING for n, u in enumerate(ordered)}
 
 
-def read_rows(writer: str, path: Path) -> list[dict]:
-    """The form of a `questions.json`, marks not looked at. No message holds an id or a text."""
+def read_rows(writer: str, path: Path) -> tuple[list[dict], str]:
+    """The questions of a `questions.json` and the file's SHA-256; its form checked, marks not looked at.
+    No message holds an id or a text."""
     def need(held, what):
         if not held:
             raise Refused(f"{writer}: {what}.")
 
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        held = path.read_bytes()
+        data = json.loads(held.decode("utf-8"))
     except (OSError, ValueError):
         raise Refused(f"{writer}: questions.json cannot be read.") from None
     need(isinstance(data, dict) and data.get("set") == writer and isinstance(data.get("questions"), list),
@@ -162,7 +169,27 @@ def read_rows(writer: str, path: Path) -> list[dict]:
             pairs.setdefault(row["pair"], []).append(row)
     for rows in pairs.values():
         need(len(rows) == 2 and len({(r["kind"], r["opposition"]) for r in rows}) == 1, "a pair is not two")
-    return data["questions"]
+    return data["questions"], hashlib.sha256(held).hexdigest()
+
+
+def files_of(folder: Path) -> list[Path]:
+    """Every file below a writer's `files/`, but for names that begin with a dot."""
+    return [p for p in folder.rglob("*")
+            if p.is_file() and not any(part.startswith(".") for part in p.relative_to(folder).parts)]
+
+
+def digests_of(parts) -> dict:
+    """The SHA-256 of each `questions.json`, and of one list of all files of both writers with their digests:
+    a line `<sha256>`, two spaces, `<writer>/files/<path>` and a line end for each, in the byte order of
+    the paths."""
+    lines = {}
+    for part in parts:
+        for path in files_of(part.files):
+            name = f"{part.name}/files/{path.relative_to(part.files).as_posix()}"
+            lines[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    listed = "".join(f"{lines[n]}  {n}\n" for n in sorted(lines, key=lambda n: n.encode("utf-8")))
+    return {"questions_json_sha256": {p.name: p.questions_sha256 for p in parts},
+            "files_list_sha256": hashlib.sha256(listed.encode("utf-8")).hexdigest()}
 
 
 def load_set(root: Path, judging_marks: bool = False) -> list[Part]:
@@ -172,8 +199,9 @@ def load_set(root: Path, judging_marks: bool = False) -> list[Part]:
         folder = root / writer
         if not (folder / "files").is_dir() or not (folder / "questions.json").is_file():
             raise Refused(f"{writer}: files/ or questions.json is not there.")
-        rows = read_rows(writer, folder / "questions.json")
+        rows, digest = read_rows(writer, folder / "questions.json")
         part = Part(writer, folder / "files")
+        part.questions_sha256 = digest
         groups: dict[tuple, set] = {}
         for row in rows:
             group, unit = unit_of(row)
@@ -212,6 +240,49 @@ def check_pairs(part: Part):
         wanted = 2 if one.kind == "pair" else 1
         if int(bool(one.answers)) + int(bool(two.answers)) != wanted:
             raise Refused(f"{part.name}: a pair has not the number of answers its kind names.")
+
+
+FAULTS = ("answers_not_of_form", "answer_missing", "pair_answer_count", "mark_file_not_there",
+          "mark_beyond_the_file", "mark_in_no_passage", "pair_answers_share_a_passage")
+
+
+def check_set(root: Path) -> dict:
+    """Before a freeze: every mark lies in its file, and no pair's two answers share a passage. The other
+    sorts are what the judging run would refuse at, so that a yes holds. Counts alone come out."""
+    faults = dict.fromkeys(FAULTS, 0)
+    for writer in WRITERS:
+        folder = root / writer
+        if not (folder / "files").is_dir() or not (folder / "questions.json").is_file():
+            raise Refused(f"{writer}: files/ or questions.json is not there.")
+        rows, _digest = read_rows(writer, folder / "questions.json")
+        part = Part(writer, folder / "files")
+        names = {p.relative_to(part.files).as_posix(): p for p in files_of(part.files)}
+        pairs: dict[str, list] = {}
+        for row in rows:
+            answers = row.get("answers")
+            passages: set[int] = set()
+            if not _answers_ok(answers):
+                faults["answers_not_of_form"] += 1
+                answers = None
+            elif not answers and row["kind"] != "one-sided":
+                faults["answer_missing"] += 1
+            for place in answers or ():
+                if place["path"] not in names:
+                    faults["mark_file_not_there"] += 1
+                elif place["end_line"] > len(names[place["path"]].read_bytes().decode("utf-8-sig").splitlines()):
+                    faults["mark_beyond_the_file"] += 1
+                else:
+                    held = part.right([place])[0]
+                    faults["mark_in_no_passage"] += not held
+                    passages |= held
+            if row["kind"] in ("pair", "one-sided"):
+                pairs.setdefault(row["pair"], []).append((row["kind"], answers, passages))
+        for one, two in pairs.values():
+            if one[1] is None or two[1] is None:
+                continue
+            faults["pair_answer_count"] += int(bool(one[1])) + int(bool(two[1])) != (2 if one[0] == "pair" else 1)
+            faults["pair_answers_share_a_passage"] += bool(one[2] & two[2])
+    return {"passed": not any(faults.values()), "faults": faults}
 
 
 def counts_of(parts: list[Part]) -> dict:
@@ -694,7 +765,8 @@ def tune(root: Path, out: Path) -> dict:
     run = Run(parts, TUNING)
     figures = tuning_figures(run)
     chosen = choose(figures)
-    record = {"list_sha256": LISTED_SHA, "counts": counts_of(parts), "checks": checks, "factors": figures,
+    record = {"list_sha256": LISTED_SHA, "set": digests_of(parts), "counts": counts_of(parts),
+              "checks": checks, "factors": figures,
               "chosen": chosen["factor"]}
     base.write_new(out / TUNING_RECORD, record)
     return record
@@ -721,7 +793,8 @@ def judge(root: Path, out: Path, factor: float, commit: str, draws: int = DRAWS,
     gain = run.compare("today", arm, draws=draws)
     pairs = run.pairs("today", arm)
     harm = run.harm("today", arm)
-    record = {"factor": factor, "frozen_commit": commit, "list_sha256": LISTED_SHA, "counts": counts_of(parts),
+    record = {"factor": factor, "frozen_commit": commit, "list_sha256": LISTED_SHA, "set": digests_of(parts),
+              "counts": counts_of(parts),
               "gain": gain, "pairs": pairs, "harm": harm, **marks(gain, pairs, harm)}
     base.write_new(out / JUDGING_RECORD, record)
     say(dumps(record), end="")
@@ -735,7 +808,8 @@ def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                   allow_abbrev=False)
     top.add_argument("--set", type=Path, required=True, dest="set_folder")
-    top.add_argument("--out", type=Path, required=True)
+    top.add_argument("--out", type=Path)
+    top.add_argument("--check-set", action="store_true")
     top.add_argument("--judging-run", action="store_true")
     top.add_argument("--factor", type=float)
     top.add_argument("--frozen-commit")
@@ -745,7 +819,16 @@ def parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     args = parser().parse_args(argv)
     try:
-        root, out = args.set_folder.resolve(), args.out.resolve()
+        root = args.set_folder.resolve()
+        if args.check_set:
+            if args.judging_run or any(v is not None for v in (args.out, args.factor, args.frozen_commit)):
+                raise Refused("--check-set takes --set alone.")
+            found = check_set(root)
+            print(dumps(found), end="")
+            return 0 if found["passed"] else 1
+        if args.out is None:
+            raise Refused("--out is not given.")
+        out = args.out.resolve()
         if args.judging_run:
             if args.factor is None or args.frozen_commit is None:
                 raise Refused("The judging run needs --factor and --frozen-commit.")

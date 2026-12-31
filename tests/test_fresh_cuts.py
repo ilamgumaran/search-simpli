@@ -63,10 +63,36 @@ class Unit(unittest.TestCase):
     def test_a_passage_of_average_length_scores_held(self):
         self.assertTrue(script.check_unit_is_a_score())
 
+    def test_no_factor_where_every_word_is_listed(self):
+        model = model_of({"a": "what is it", "b": "what now", "c": "rope here"})
+        for text in ("what is it", "the and of", "what"):
+            for factor in (0.1, 0.9):
+                self.assertEqual(script.units(model, text, factor), script.units(model, text), (text, factor))
+        self.assertLess(script.units(model, "what rope", 0.1)["held"], script.units(model, "what rope")["held"])
+
     def test_a_factor_on_a_listed_word(self):
         model = model_of({"a": "the boat", "b": "the lamp", "c": "rope here"})
         got = script.units(model, "the boat", 0.5)["held"]
         self.assertAlmostEqual(got, 0.5 * idf(3, 2) + idf(3, 1))
+
+
+class HeldZero(unittest.TestCase):
+    def test_counted_questions_whose_held_is_zero(self):
+        """`zimbo` stands in one file's name and in no text: `held` is 0, and the file is found by its name."""
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in (("zimbo", "lamp"), ("other", "rope"), ("third", "gate")):
+                (Path(folder) / f"{name}.md").write_text(text + "\n")
+            part = words.Part("writer-a", Path(folder))
+            found, lost = ([{"path": "zimbo.md", "start_line": 1, "end_line": 1}],
+                           [{"path": "other.md", "start_line": 1, "end_line": 1}])
+            part.questions = [words.Question("writer-a", ident, "about", None, None, text, half, answers)
+                              for ident, text, half, answers in (
+                                  ("a", "zimbo", "tuning", found), ("b", "zimbo", "judging", found),
+                                  ("c", "zimbo", "judging", found),
+                                  ("d", "zimbo", "judging", lost),      # not in the list: not counted
+                                  ("e", "rope", "judging", lost))]      # held above 0
+            depth = script.depths_of([part], True)["writer-a"]
+        self.assertEqual((script.held_zero(depth, "A"), script.held_zero(depth, "B")), (1, 2))
 
 
 class Choice(unittest.TestCase):
@@ -156,6 +182,10 @@ class Runs(Scratch):
         self.assertTrue(said.startswith("Harm, on the ordinary judging questions."))
         record = json.loads((out / script.JUDGING_RECORD).read_text())
         self.assertEqual(set(record["parts"]), {"writer-a", "writer-b"})
+        self.assertEqual(named["set"], words.digests_of(words.load_set(self.set)))
+        self.assertEqual(record["set"], named["set"])
+        self.assertEqual(named["held_zero"], {"writer-a": 0, "writer-b": 0})
+        self.assertEqual(record["held_zero"], {"writer-a": 0, "writer-b": 0})
         self.assertIn(record["sentence"], ("the sentence stands", "the sentence falls", "open"))
         self.assertEqual(set(record["other_aims"]), {"broad", "strict", "short"})
         shown = json.loads((out / script.SHOWN_RECORD).read_text())
@@ -209,9 +239,9 @@ class Runs(Scratch):
                     row["answers"] = "not to be read"
         spoilt = made.write_set(self.tmp / "spoilt", spoil)
         out, other = self.out(), self.out()
-        script.tune(spoilt, out)
-        script.tune(self.set, other)
-        self.assertEqual((out / script.NAMED_FILE).read_bytes(), (other / script.NAMED_FILE).read_bytes())
+        spoilt_named, named = script.tune(spoilt, out)["named"], script.tune(self.set, other)["named"]
+        self.assertNotEqual(spoilt_named.pop("set"), named.pop("set"))      # the file's digest, and no more
+        self.assertEqual(script.dumps(spoilt_named), script.dumps(named))
 
     def test_rows_of_a_judging_question_hold_no_grade(self):
         part = words.load_set(self.set)[0]
