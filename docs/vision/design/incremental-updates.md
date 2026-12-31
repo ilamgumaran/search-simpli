@@ -160,7 +160,7 @@ None of (b), (c), (d) forces an unequal answer *(reasoning)*. Two easy savings w
 | `Folder.hidesNothing` | An asker who sees everything | Says no |
 | Titles: files, summed length, length of each list (`title_field.scoreQuery`) | No mask and no label | Counted over live files |
 | File names: files, both summed lengths, length of each list (`filename_field.scoreQuery`) | The same | Counted over live files |
-| Terms and postings in the head | `index_status`, the report of an update | Never used, and [no sum either](#what-else-must-hold) |
+| Terms and postings in the head | `index_status`, the report of an update | Never used. How both are had instead is [open](#what-else-must-hold) for the report |
 | The table of groups made at first use | A view is set | A dead passage is put in no group **and** is not taken for one that is counted alone |
 
 `document_count` as the depth of the cut may stay: it is only larger. Step 1 plants [one fault for each row](#what-proves-each-step-and-what-would-stop-it).
@@ -226,33 +226,46 @@ All stand today. They are the differences this reading and its Test found, and t
 
 | Check at publication | (b) | (c), (d) |
 | --- | --- | --- |
-| **V1.** Every path in the new part is looked up in each older part. Found there means dead there | One lookup a file of the small part | One for each older part |
-| **V2.** Every path the update removed, or renamed away, is dead in each older part and absent from the new one | The same | The same |
+| **V1.** Every path in the new part is looked up in each older part, **in its table of files and in its state.** Found there means dead there, in both | One lookup a file of the small part | One for each older part |
+| **V2.** Every path the update removed, or renamed away, is dead in each older part, **in both tables,** and absent from the new one | The same | The same |
 | **V3.** In the new part each file's passages, counted in `documents`, are the number in its state record; the SHA-256 in `source` is the state's | The small part only | The new part only |
 | **V4.** Live files and live passages, added up over the parts less the dead, equal the last generation's with this update's changes applied | From the states and the lists | The same |
-| **V5.** After a fold: path, hash, status, number of passages and labels of every live file equal the live state before it, and nothing is dead | At a fold | At every merge |
-| **V6.** The new list of dead files is the old list **and exactly the places this update names,** no other gone and no other come | The base's list | The list of each older part |
-| **V7.** Each file of the new part is put together from its passages and its `source` record, and hashed. The hash is the state's. *Only where the root keeps its text* | All files of the small part; at a fold, all that came from it | The new or merged part |
+| **V5.** **At every update,** for every file of the new part: path, hash, status, number of passages and labels are what the last small part held, with this update's changes applied. A file this update names has the hash of the bytes it was given. A file that comes from the base has its last live record there, with the change asked for. At a fold the same over all live files, and nothing is dead | The small part; at a fold, the base | The new part; at a merge, the merged one |
+| **V6.** The new list of dead files is the old list **and exactly the places this update names,** no other gone and no other come. **The two places of a dead file name the same path,** each looked up in its own table | The base's list | The list of each older part |
+| **V7.** Each file of the new part has exactly the passages it should, **compared by id, in order.** *Cut in this update:* the ids of that cut, made from the bytes given. *Carried:* the ids of its last live version. *Carried to a new path:* those passages' ids, made anew with the new path. The id is **made from the record's own path, lines and text** and not read from it. Section, heading line and way of cutting are compared beside it | All files of the small part; at a fold, all that came from it | The new or merged part |
 | **V8, one of rights.** In the new part each record's labels are the labels in the state | The small part; at a fold, all | The same |
 
 A check that fails ends the update. Nothing is published, and the last generation stays.
 
-**Why each of the last four is there** *(reasoned by the Test)*: an older removal that comes back while another file of the same size vanishes passes V1 to V4, and V6 sees it. A fold that takes the base's old version of a changed file, state and passages alike, needs V5's hash. Old passages in the right number need V7. V8's slip would show text to somebody who has lost the right to it.
+**The slips that pass if a check is missing** *(reasoned by [the Test](../../tasks/S8-T56.md#test-second-look-opus-56-31-dec-2026) in two looks)*:
 
-**Where a root keeps no text, no check at publication is named for old passages in the right number.** `source` then holds nothing to put the file together with. Only a test can find it, and it stays under [least certain](#not-checked-and-least-certain).
+| Slip | Seen by |
+| --- | --- |
+| An older removal comes back while another file of the same size vanishes | V6 |
+| A fold takes the base's old version of a changed file, state and passages alike | V5 |
+| Old passages stand in the new part, in the right number: the reviewer's own case | V7 |
+| A record keeps the file's old labels. It would show text to somebody who has lost the right to it | V8 |
+| An *ordinary* update takes a file of the small part from the base again: old passages, old state, all in agreement | V5, at every update |
+| The two places of a dead file name different files. A neighbour is dead for every question, and the old version lives | V6, V1, V2 |
 
-**What the checks read.** V4 counts passages from the state's records, which the lookup reads already, so the model has no line for it. It no longer sums lengths: the base's lengths have no index, and all would be read to a dead file's place, against I6. V7 and V8 read back the part that was just written. That follows the changes since the last fold, and the model does not count it.
+**Why V7 compares ids and does not hash the file.** To put a file together from its passages and `source` and hash it proves little. Where passages do not fit the bytes, the writer stores the bytes whole beside them, and the hash is right whatever the passages say *(code, `source_v2.encodeMarked`, `rebuildInto`)*. Ids need no kept text, so V7 holds for a root that keeps none. It compares with **the cut itself,** not with the list the writer has put together.
+
+**What an id does not cover.** It is made of path, lines and text *(code, `chunker.chunkId`)*. If only a heading higher up changes, from "Lamps" to "Lights", a passage further down keeps its id and gets another section. An old record there passes a check of ids alone. That is why V7 compares the section too. **No check compares the small part's word lists with its passages;** none does today.
+
+**These checks are proposed for a writer that does not exist.** Two looks at them found six slips, and nothing shows that the list is complete. The guard that does not depend on it is the separate reader below, after every single change.
+
+**What the checks read.** V4 counts passages from the state's records, which the lookup reads already, so the model has no line for it. It no longer sums lengths: the base's lengths have no index, and all would be read to a dead file's place, against I6. V5 and V7 compare with the last small part, which is read already, and for a carried file of the base with its own records. V5, V7 and V8 read back the part that was just written. That follows the changes since the last fold, and the model does not count it.
 
 | The comment's case | In parts | Which check sees a slip |
 | --- | --- | --- |
-| **A replacement with no passages** | The new part holds a state record with 0 passages, and a table entry if the text is kept. The old place is dead | V1 over the *state*, V3, V4, V6 |
-| **A removal** | The old place is dead, and stays so until a fold | V2 now, V6 at each later update, V5 at the fold |
-| **A label changed on a root** | `MANIFEST` alone. No file gets a second version | V6: no list changes. That no record repeats a root's label is held by a test. A label of a *file*: V8 |
-| **A rename onto an occupied path** | One new file; **two** dead places, the old path's and the old text's at the new path | V1 for the second, V2 for the first, V6 for both; V7 for the carried text |
+| **A replacement with no passages** | The new part holds a state record with 0 passages, and a table entry if the text is kept. The old place is dead | V1 in both tables, V3, V4, V5, V6; V7, which expects no id |
+| **A removal** | The old place is dead, and stays so until a fold | V2 now, in both tables, V6 at each later update, V5 at the fold |
+| **A label changed on a root** | `MANIFEST` alone. No file gets a second version | V6: no list changes. That no record repeats a root's label is held by a test. A label of a *file*: V5 and V8 |
+| **A rename onto an occupied path** | One new file; **two** dead places, the old path's and the old text's at the new path | V1 for the second, V2 for the first, V6 for both; V7 for the carried passages, their ids made anew with the new path |
 
-**Marking by file ends the counterexample itself:** the list has no way to say "the second passage is dead and the first is not". What is left to go wrong is a whole old file left alive (V1, V2, V6), or old text written into the new part (V7).
+**Marking by file ends the counterexample itself:** the list has no way to say "the second passage is dead and the first is not". What is left to go wrong is a whole old file left alive (V1, V2, V6), or an old version written into the new part (V5, V7).
 
-**In a test,** a separate reader of the files, sharing no code with the writer, lists path, hash, labels and passage ids of every live file and compares them with a fresh index's list after every change.
+**In a test,** a separate reader of the files, sharing no code with the writer, lists path, hash, labels, sections and passage ids of every live file, the ids made from the text, and compares them with a fresh index's list after every change.
 
 ### What else must hold
 
@@ -264,7 +277,7 @@ A check that fails ends the update. Nothing is published, and the last generatio
 | **`find`** | Root, then path, line, number | The same, over the joined list | None for parts |
 | **`scan`, `list_files`** | Root, then path; a cursor names its generation | A merge of the parts' tables by root, then path. By the whole path it would differ where root names begin alike (`a`, `a-b`) | None for parts |
 | **Counts over what the asker may see** | Passages, words, lengths; in titles and file names each their own | Summed over parts as whole numbers, dead files out, before any division. [No stored number](#the-list-of-dead-files) in a part with dead files | "a hidden label domain inside one root is indistinguishable from absent in every payload" ([`apply_test.zig`](../../../zig/src/tests/apply_test.zig)): the pattern to copy |
-| **The number of different words** (`terms`) | The head | **A union, never a sum:** a word in both parts counts once, a word in dead files only not at all. **Open:** what the report of an update then holds for `terms`, since a union walks the whole dictionary and I6 forbids it | None for parts |
+| **The number of different words** (`terms`) | The head | **A union, never a sum:** a word in both parts counts once, a word in dead files only not at all. **Open:** what the report of an update then holds for `terms` **and for `postings`,** which its contract asks for both. A union walks the whole dictionary, and I6 forbids it. How many postings a dead file had is stored nowhere by file | None for parts |
 | **The shared count of a word group** | The largest count among its members | Each member is summed over the parts **first**, then the largest is taken. The other order gives another score | None for parts |
 | **`read_chunk`, `evidence` by id** | The first record with the id, then "not found" if it is not visible | A passage whose text and lines did not change has **the same id** in the dead old version and in the live new one. The **live** record is looked for in every part before "not found" | None for parts. New, and among step 1's first |
 | **`evidence`'s neighbours** | By number in the index | By number in the passage's own part, from a live record | None for parts |
@@ -272,12 +285,12 @@ A check that fails ends the update. Nothing is published, and the last generatio
 | **`profile.same_as`, `folder_profile.copies`** | Over all files | Over the live files of all parts | None for parts |
 | **`folder_profile`'s kinds, dates, folders; `list_sources`** | Over all files | Joined over parts, without the dead | None for parts |
 | **Top words of both profiles** | By frequency in the library | From frequencies summed over parts | None for parts |
-| **`index_status`** | Heads, `chunkers`, `has_source` | Postings are a sum of live ones; `terms` as above; the ways of cutting are a union, since a part without Markdown lists one | None for parts |
+| **`index_status`** | Heads, `chunkers`, `has_source` | Postings are a sum of live ones, counted past the dead; both numbers are open as above; the ways of cutting are a union, since a part without Markdown lists one | None for parts |
 | **Warnings** ("no file has this word", "also searched as") | From the one index | From all parts together | None for parts |
 | **`per_file`** | After the cut list is made | A file lies in one part, so it holds; applied after the join | None for parts |
 | **Titles** | Made in memory from the paths (`title_field.derive`) | One for each part; files and lengths summed. The title's part is added to the file's best passage inside its part | None for parts |
 | **File names** | Their own words and counts | The same way | "S4-T13 ruling 4", for files |
-| **Folded, near and verb forms** | From the one dictionary | **The question that starts them,** does any passage hold the word, is asked over all parts. The candidates are the union over parts of words with a live passage. Any limit on their number falls **after** the union | None for parts |
+| **Folded, near and verb forms** | From the one dictionary | **The question that starts near forms has two halves:** does a visible passage hold the word, and does a visible *title*? Either stops them *(code, `fuzzy.triggers`)*. Both are asked over all parts, the titles of dead files left out. The candidates are the union over parts of words with a live passage, **and of words that only live titles hold.** A title's word is one only where no part has a live passage with it, or it would be offered twice. Any limit on their number falls **after** the union | None for parts |
 | **Hidden or dead** | Hidden is left out before any offer | Dead is asked at the same place, before any offer, and left out of the counts | The label test, for hidden |
 | **A file in one part** | — | **All passages of a file in one part:** its best passage and title are decided before the cut | V1 |
 | **Join** | One list | Each channel's list joined over parts, then ranked, then fused **once**. The other channel's score comes from the passage's own part | VT-SEG-01, not written |
@@ -403,6 +416,9 @@ Its marks were drawn for segments. By levels, eight meet the first (0.9 MB) and 
 | A part's fixed bytes; an entry in `MANIFEST`; a dead file | 1,024; 64; 6 | Kilobytes |
 | The saved table of an old generation (`manifest-N`, in [the store](store.md#2a-which-generations-stay-once-files-are-shared)) | Left out | About 1 to 2 KB an update. With the names still in `MANIFEST` it would be megabytes |
 | Every file has the mean size, and none changes twice between folds | — | Files that change often make it cheaper. **Large files that change often make it dearer** |
+| Eight as drawn: a merged file's word lists | At the base's cost. Small and middle parts pay 1.5 times | Were every merge to pay 1.5: one text 3.9 and 37.5 MB for 3.2 and 30.1; 100 at once 25.3 and 59.4 for 20.9 and 48.3 *(arithmetic, by the Test)*. An upper bound at 1 GB. No conclusion turns |
+| Left out: the paths in `documents`' table of files, read to find a path | — | 0.19 MB at 100 MB *(measured size, by the Test)*, about 2 MB at 1 GB, beside the 2.41 and 24.35 counted |
+| Left out of the program's test: the scratch in "the same file again" | — | Taken out, no test fails. The figure is 0.04 MB |
 | Eight as drawn: how long the stream runs | Each file twice, on average | Longer is dearer still |
 
 ### The phone's shape
@@ -448,9 +464,9 @@ Smallest first. Gains are for one changed text, 100 MB / 1 GB, *(model)*.
 
 **The test itself:** the oracle gets operations and not rows, shares no helper with the engine, and is first shown planted faults. Among them: a dead file left alive, one passage of it left alive, a fold that forgets the list, a part's number that decides a tie, a word group's largest count taken inside each part, a dead record found first by its id.
 
-**For stored numbers, one planted fault each,** in a part with dead files: (1) the average length and number of passages from the head; (2) a word's stored frequency in a score; (3) the same in `topTerms`; (4) the way out for no labels and no mask; (5) `allowsEvery` for a request that names all roots; (6) `hidesNothing` left true; (7) the stored totals and list lengths of titles; (8) those of file names; (9) `terms` and postings from the heads; (10) a dead passage counted alone beside the groups.
+**For stored numbers, one planted fault each,** in a part with dead files: (1) the average length and number of passages from the head; (2) a word's stored frequency in a score; (3) the same in `topTerms`; (4) the way out for no labels and no mask; (5) `allowsEvery` for a request that names all roots; (6) `hidesNothing` left true; (7) the stored totals and list lengths of titles; (8) those of file names; (9) `terms` and postings from the heads; (10) a dead passage counted alone beside the groups, and, apart from it, a dead passage put in a group that counts.
 
-**For publication, one for each check V1 to V8,** the Test's four slips among them.
+**For publication, one for each check V1 to V8,** the Test's six slips among them, and an old section under an unchanged id.
 
 **A gate on bytes names** where `MANIFEST` and the root lie, how many files an update takes, and where the changed files lie. It counts all bytes an update writes, not one section's. A load with files that change often is run twice: those files side by side, and spread. Whether a base is split by range or by stripe (step 7) is tried on such a load.
 
@@ -522,7 +538,7 @@ A file replaced twice between folds stands once, since the small part is written
 | 3. Hidden and dead left out before any offer; one live version | The same; [one live version](#one-live-version-of-each-file), V1 to V8 |
 | 4. Join, rank, fuse once; `collapse` | [What else must hold](#what-else-must-hold) |
 | 5. An import | The same |
-| **A later comment on pull request 44** (31 December 2026): one live version for each *file* and not each passage id, checked at publication | [One live version of each file](#one-live-version-of-each-file), V1 to V8. One slip has no check where a root keeps no text |
+| **A later comment on pull request 44** (31 December 2026): one live version for each *file* and not each passage id, checked at publication | [One live version of each file](#one-live-version-of-each-file), V1 to V8; the comment's own case is V7's. Not shown complete |
 | **[The inventory](../reviews/2026-12-27-two-comments-on-the-100-gb-plan-answered.md#the-largest-things-open), 1.** Work that follows the change | [The rules](#what-incremental-must-mean). Memory of an update and the folder command are left open, because neither is measured or modelled here |
 | 2. A fold with bounded memory | **Left open,** because no shape here gives it but step 7 |
 | 3. The state of files already read; marks of a bit a passage | A state for each part; [a list of files](#the-list-of-dead-files) |
@@ -531,9 +547,9 @@ A file replaced twice between folds stands once, since the small part is written
 ## Not checked, and least certain
 
 - **What a question pays** for a second part and for counting past dead files. Nothing here is timed. It could turn the choice.
-- **Old passages in the right number, in a root that keeps no text.** No check at publication is named.
+- **That the checks at publication are complete.** They are proposed for a writer that does not exist, and two looks found six slips. The separate reader after every single change does not depend on them.
 - **That the list of stored numbers is whole.** One place missed gives a wrong score and no error.
-- **A fold for a root that keeps no text,** and what the report of an update says for `terms`: open.
+- **A fold for a root that keeps no text,** and what the report of an update says for `terms` and `postings`: open.
 - **The word lists of a tiny part.** 1.5 is a guess.
 - **Real changes.** The model takes files of one size, each changed once. A large file edited all day is the dear case and is not in it.
 - **That labels can leave the records** without a leak was reasoned from `scope.zig` and `hidesNothing`. It touches rights and wants a reader of its own.
