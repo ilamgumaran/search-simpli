@@ -26,7 +26,22 @@ For each file it has read, the engine keeps a small record, so that the next upd
 
 ## The description and the comment, whole
 
-<!-- DESCRIPTION AND COMMENT: the orchestrator adds their whole text here -->
+**The description** (pull request 43, "Research: bounded writer-state updates and atomic replay"):
+
+> Docs-only independent research for the incremental-index design, at d51e7119 (0.14.11). S8-T58 identifies whole read-file state rewrites as a remaining cost even if searchable segments are bounded. Compare plain page copy, flat page directory, bounded transaction journal with dirty-page checkpoints, and existing whole-map rewrite. Primary references: SQLite WAL, LMDB, HotStorage 2011, FAST 2022. In the invented 100k fixed-slot model, uniform single-edit journal with 64-fragment cap writes 276.840 MB vs 327.680 MB page copy; hot batch-16 22.974 vs 90.178 MB; clustered batch-16 19.640 vs 22.909 MB. These are modeled bytes, including final fold, not actual engine/disk performance. The separate replay test checks 1,000 invented transactions, 5,510 current/historical equality checks, 2,000 abstract publication checks and 1,000 missing-fragment refusals. Request independent reproduction, actual state/section sizes, exact snapshot/rights/citation parity, one durable root, and crash/retention checks before choosing a format. Prefer plain page copy unless journal savings justify its recovery complexity. HYP-2 marks unchanged. No held-out data, Zig engine, native files or 10/100 GB benchmark run; no layout or feature adopted; maintainer decision remains open.
+
+**The comment** (same reviewer, same pull request, 30 December 2026, 19:23 Eastern):
+
+> Follow-up before the incremental-state design: independent sensitivity check on the toy byte model, reproduced twice. The hot keys in §3 occupy adjacent slots, which is generous to page reuse. Keep the exact same draws and disperse the same 1,000 hot keys. Use xorshift32 seed 193421 (s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return s >>> 0), replace each modulus draw with Math.floor(next()/4294967296*n), and keep the draw order. For hot keys compare x % 1000 with (x % 1000) * 100; all non-hot keys and all other model accounting stay the same. Batch 16, decimal MB:
+>
+> | Layout | Fragment cap | CoW | Journal + drain | Journal savings | Peak fold |
+> | --- | ---: | ---: | ---: | ---: | ---: |
+> | packed | 64 | 90.833 | 22.893 | 74.8% | 0.721 |
+> | dispersed | 64 | 152.904 | 67.375 | 55.9% | 2.974 |
+> | packed | 512 | 90.833 | 20.386 | 77.6% | 1.081 |
+> | dispersed | 512 | 152.904 | 51.368 | 66.4% | 4.248 |
+>
+> The apparent savings and maximum checkpoint work both depend on physical locality, not just hot-key frequency. Include packed and dispersed hot keys, and actual touched pages per batch/fold in the eventual comparison. Do not assume a path-sorted layout or effective page reuse without measurement. Another limitation of §4: the replay and oracle share the update helper and generate rename values using the oracle. Supplement with an operation-level oracle independently interpreting source/destination existence, collisions, deletion and transaction semantics. These results are modeled bytes and abstract map checks, not a device or crash benchmark; HYP-2's registered gates are unchanged.
 
 ## The statements, one by one
 
@@ -338,7 +353,7 @@ Offered to it, and binding it in nothing:
 
 The toys were copied from the page and the comment. That every figure agrees shows that they were copied rightly and that the page prints what its programs give. It does not show that an engine would write so. The page, the comment and this answer are all written by models.
 
-**Not checked.** The four outside sources. The pull request's description, which was not before the author. The times and answers of the ladder's runs: only sizes and counts were read.
+**Not checked.** The four outside sources. The pull request's description was not before the author; the orchestrator added it and the comment whole, above, and held the answer against them. The times and answers of the ladder's runs: only sizes and counts were read.
 
 **Least certain.**
 
