@@ -279,6 +279,7 @@ class TheFreezeCheck(Scratch):
         self.assertEqual((set(got), err), ({"passed", "faults"}, ""))
         self.assertEqual(set(got["faults"]), set(script.FAULTS))
         self.assertEqual(code, 0 if got["passed"] else 1)
+        self.assertEqual(got["passed"], not any(got["faults"].values()))
         return {k: v for k, v in got["faults"].items() if v}
 
     def test_a_sound_set_passes_and_nothing_is_written(self):
@@ -384,6 +385,13 @@ class Harm(Scratch):
         self.assertEqual(run.harm("today", "drop"), {"questions": total, "falls": 2, "rises": 2, "lost": 2})
         got = run.compare("today", "drop", draws=100)
         self.assertEqual((got["questions"], got["by_set"]), (total, {"writer-a": 0.0, "writer-b": 0.0}))
+
+    def test_a_fall_and_a_rise_are_more_than_a_twentieth(self):
+        run = script.Run(script.load_set(self.set), "tuning")
+        differences = {"writer-a": [-0.07, -0.05, -0.04, 0.04, 0.05, 0.07, -0.2], "writer-b": [0.0]}
+        with mock.patch.object(run, "differences", lambda *a, **k: differences):
+            got = run.harm("today", "today")
+        self.assertEqual((got["questions"], got["falls"], got["rises"]), (8, 2, 1))
 
 
 class Runs(Scratch):

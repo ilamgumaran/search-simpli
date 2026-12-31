@@ -75,7 +75,7 @@ class Writer:
             self.sectioned.append(path)
         for n in range(40):
             first, second = self.pick(2)
-            path = f"notes/{first}-{second}-{n:02d}.txt"
+            path = f"notes/{('the-', 'of-', 'where-is-', '')[n % 4]}{first}-{second}-{n:02d}.txt"   # listed words
             self.files[path] = [self.sentence() for _ in range(rng.randint(5, 14))]
             self.natural += [(path, line) for line in range(1, len(self.files[path]) + 1)]
         for n in range(12):

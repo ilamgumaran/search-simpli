@@ -59,6 +59,10 @@ class TheJudgedRecord(Held):
                     if not any(c["path"] == a["path"] and c["start_line"] <= a["start_line"]
                                and c["end_line"] >= a["end_line"] for c in lib.chunks)]
             self.assertTrue(over, "no mark runs over a passage's end")
+        self.assertTrue(any(lib.ranked(r["question"], self.factor)[0][:10]
+                            != lib.ranked(r["question"], self.factor, ("text",))[0][:10]
+                            for lib in self.libs for r in own.ordinary(lib, "judging")),
+                        "the factor on the file name changes no list")
         losses = {f["net_loss"] for f in self.factors}
         self.assertTrue(max(losses) > 0 and min(losses) <= 0, losses)
 
