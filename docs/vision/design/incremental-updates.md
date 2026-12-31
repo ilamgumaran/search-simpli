@@ -125,7 +125,7 @@ For (b). In (c) and (d) "the small part" is the newest one.
 | Read | 1,882.8 MB | *(model)* |
 | Highest memory | at most 1,336 MiB, a 63.5 MB request among it | *(measured, batch 8, the whole process)* |
 | Kept for old readers | 1,871.3 MB | *(measured size)* |
-| Time | 5.4 s for batch 8 on that machine, with 47 MB of new text | *(measured)*. A phone's is not known |
+| Time | 5.4 s for batch 8, with 47 MB of new text *(measured)*; about 4.0 s without *(arithmetic, [the stage page's line](../../../benchmarks/ladder/1gb/README.md#way-as-seconds-about-30-to-65-minutes))* | One laptop. A phone's is not known |
 
 **So a fold's memory has no fixed limit in (b), (c) or (d).** It grows with the library, more slowly than a fresh build's 5,789 MiB. Only more bases of a bounded size change that: the units of pull request 40. They come last here, and only when a measured limit fails.
 
@@ -375,7 +375,7 @@ Smallest first. Gains are for one changed text, 100 MB / 1 GB, *(model)*.
 
 | Step | Proof, by what the test holds | Stop |
 | --- | --- | --- |
-| 1 | Any split of a set of files into two parts, with any files dead, answers as a fresh index: `content`, `both`, `filename`, `find`, `scan`, `list_files`, every set of labels, near and verb forms, `collapse`, two channels from an import. Roots whose names begin alike (`a`, `a-b`). A word that lives in dead files only. Short, rare questions **timed by themselves** | One unequal answer with no named exception. Or a question more than 15 % slower at 1 GB ([small writes](small-writes.md#what-a-search-pays)' own mark) |
+| 1 | Any split of a set of files into two parts, with any files dead, answers as a fresh index: `content`, `both`, `filename`, `find`, `scan`, `list_files`, every set of labels, near and verb forms, `collapse`, two channels from an import. Roots whose names begin alike (`a`, `a-b`). A word that lives in dead files only. Short, rare questions **timed by themselves** | One unequal answer with no named exception. Or a **whole** question more than 15 % slower at 1 GB ([small writes](small-writes.md#what-a-search-pays)' own mark). Rare ones are reported apart: one took 0.05 ms at 1 GB *(measured)*, and a second look-up can double that and still be small |
 | 2 | A new library reads an old index with the same answers. An old library refuses the new form by name. Every answer that counts or names waiting, left-out and blank files is unchanged, for each set of labels. The retention model with the engine's own writer. The head read at an open does not grow with 80,000 names | An open slower than today on the phone's shape. A fault in retention |
 | 3 | **After every single change** of a random run, not after each hundred: answers equal a fresh index's, and the separate reader finds one live version a file. The [cases below](#the-seven-cases-as-rules). A kill at each step of an update, the first small part and a fold, with readers beside it. Bytes written and read **of untouched files** counted | Less than ten times less written at 1 GB ([small writes](small-writes.md#what-a-search-pays)' own stop). The phone's shape worse than after step 2 |
 | 4 | Bytes read for one change are the same at 7,288 and 73,773 files, but for a few pages | The gain is not seen in time |
