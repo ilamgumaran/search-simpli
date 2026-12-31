@@ -961,7 +961,7 @@ pub const Dictionary = struct {
 
     /// The cache's copy of the list that starts at `coded_at`, pinned, or
     /// null when the cache holds none; nothing is decoded or kept.
-    fn cachedList(dictionary: *Dictionary, coded_at: usize) ?ListLease {
+    pub fn cachedList(dictionary: *Dictionary, coded_at: usize) ?ListLease {
         const cache = &dictionary.cache;
         cache.lock(dictionary.io);
         defer cache.unlock(dictionary.io);
@@ -1596,6 +1596,17 @@ pub fn resolveQueryTraced(
     }
     return resolved.toOwnedSlice(allocator);
 }
+
+/// S6-T91: whether a chunk in scope is in a word's list, by where the list
+/// starts, as one call's groups found it (`fuzzy.Context.known`), so that the
+/// same call's unmatched-word check need not read the list again. It holds
+/// for that call's scope only and is freed with the call.
+///
+/// Answers are kept for an encoded dictionary only: its open refuses a list
+/// of no bytes and its lists lie end to end, so where a list starts is one
+/// word's alone. A decoded dictionary keeps none: two of its words' lists
+/// may start at the same place.
+pub const ScopeAnswers = std.AutoHashMapUnmanaged(usize, bool);
 
 /// Record `term` (copied, lowercased when `lower`) as unmatched in `trace`.
 pub fn noteUnmatched(trace: *hybrid.Trace, term: []const u8, lower: bool) std.mem.Allocator.Error!void {

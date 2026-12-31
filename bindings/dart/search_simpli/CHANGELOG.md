@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.14.11 (S6-T91; contract 2.13.0 unchanged; patch: the fold and fuzzy groups' check for a passage in scope no longer decodes a whole list; no format or API change)
+
+A `content` or `both` question with fold or fuzzy groups asks, for the words
+it looks at, whether any passage the caller may see holds them. That check now
+reads a word's list only up to the first such passage, where it decoded the
+whole list. Under `both`, on an index whose dictionary is encoded, its answer is
+also kept for the call, so the check of unmatched words does not read the list
+again.
+
+The figures below are from one laptop-class host, on invented files, beside
+package 0.14.10, medians. There is no phone, Linux or Windows figure.
+
+- **On an index of a million passages** (1 GB of text), whole questions go from
+  22.95 to 16.85 ms in `both` (-26.6 %) and from 31.38 to 25.78 ms in `content`
+  (-17.9 %). Under a path prefix of few files: -38.3 % and -9.9 %. Under a root
+  that does not exist: -16.1 % and +0.5 %.
+- **At 100,000 files** a whole `both` question in one folder is 15.5 % shorter,
+  and a handle's first question 2 to 3 % shorter. A `both` question of common
+  words under a root that does not exist is 4 to 6 % shorter. The other cells
+  are within 3.5 % either way.
+- **Memory.** The peak memory of the run on the million passages is 0.8 % higher
+  (one run).
+- **Answers.** No answer, score, warning or refusal changes on an index as it was
+  published, or as damaged before the open: no difference in 30,000 calls on
+  ordinary indexes and in 71,688 outcomes on damaged ones. The index files are
+  unchanged, and so are contracts 2.13.0.
+- **Where bytes change under an open handle, which a host must never do**
+  (`docs/generation-lifecycle.md`). A later call may refuse where 0.14.10
+  answered, answer where it refused, give another answer or another error (in
+  the test, 83 of the 111,714 calls made after such a change, and 1,244 of
+  112,575 with the cache of decoded lists cut to 8 KiB, so that lists are read
+  from the file again).
+
 ## 0.14.10 (S6-T90; contract 2.13.0 unchanged; patch: a word's rarity is worked out once a question, and the check for a passage in scope no longer decodes a whole list; no format or API change)
 
 Two changes to the work a `content`, `both` or `find` question does for each

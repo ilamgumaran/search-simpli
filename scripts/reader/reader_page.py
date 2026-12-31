@@ -12,7 +12,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 PAGE = ROOT / "docs" / "vision" / "research-track" / "hyp-10-the-readers-ceiling.md"
 
-MODEL_SHA256 = "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
+MODEL_FILE = "Qwen3-4B-Q4_K_M.gguf"
+MODEL_REVISION = "bc640142c66e1fdd12af0bd68f40445458f3869b"
+MODEL_BYTES = 2497280256
+MODEL_SHA256 = "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
 ARCHIVE_SHA256 = "2a8e235b089ba4153fda75624be15b431543e180b1824c9f8c4ea7cc7567d578"
 ENGINE_COMMIT = "e91b6b09fe8e3de54fd0773cf3e18f4be603c0e0"
 PROMPT_PASSAGES_BYTES = 842
@@ -21,6 +24,7 @@ PROMPT_ALONE_BYTES = 406
 PROMPT_ALONE_SHA256 = "749c31c38de8d5c1598799552ad14ad0785f1f50ddd86320ce258e3ad62b2cb0"
 
 _TICKED = re.compile(r"`([^`]*)`")
+_DIGEST = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{64}(?![0-9A-Fa-f])")
 
 
 def read_page() -> str:
@@ -28,11 +32,19 @@ def read_page() -> str:
 
 
 def check_constants(page: str) -> list[str]:
-    """The constants above that the page does not hold (empty when all are there)."""
-    wanted = [MODEL_SHA256, ARCHIVE_SHA256, ENGINE_COMMIT, PROMPT_PASSAGES_SHA256, PROMPT_ALONE_SHA256,
+    """The constants above that the page does not hold (empty when all are there). The model's file, revision, byte
+    count and digest must stand in the model's row of "The reader", which holds no other digest: the page also keeps
+    the row of an earlier model."""
+    wanted = [ARCHIVE_SHA256, ENGINE_COMMIT, PROMPT_PASSAGES_SHA256, PROMPT_ALONE_SHA256,
               "%d bytes, of which 50 are passage text" % PROMPT_PASSAGES_BYTES,
               "it has %d bytes" % PROMPT_ALONE_BYTES]
-    return [w for w in wanted if w not in page]
+    rows = [line for line in _section(page, "## The reader").splitlines() if line.startswith("| Model |")]
+    row = rows[0] if len(rows) == 1 else ""
+    in_row = ["`%s`" % MODEL_FILE, "revision `%s`" % MODEL_REVISION, "{:,} bytes".format(MODEL_BYTES)]
+    missing = [w for w in in_row if w not in row]
+    if _DIGEST.findall(row) != [MODEL_SHA256] or "SHA-256 `%s`" % MODEL_SHA256 not in row:
+        missing.append(MODEL_SHA256)
+    return missing + [w for w in wanted if w not in page]
 
 
 def _section(page: str, heading: str) -> str:
