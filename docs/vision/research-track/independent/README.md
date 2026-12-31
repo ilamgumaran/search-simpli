@@ -53,3 +53,7 @@ The maintainer prioritized true incremental index updates before optimizing the 
 ### 31 December: exact ranking without global renumbering
 
 [Bounded segment ranking](2026-12-31-segment-rank-without-renumbering.md) follows S8-T63. A global locator heap and union of eligible local prefixes agree with an independent sort in 32 invented cells. Physical segment tie order and cap-before-filter negative controls fail. Preserve logical rebuild order, exact scoped scores, global channel ranks and one fusion; test actual Zig/build/import order and resource costs in S8-T56. No format decision or measured engine speedup.
+
+### 31 December: safe fold admission and size skew
+
+[Review of S8-T56](2026-12-31-incremental-admission-byte-budgets.md): proceed with the reversible two-part query prototype. A heterogeneous 10,000-edit toy shows file-count thresholds can allow very large delta rewrites; indiscriminately low byte thresholds cause repeated full folds. Define hard memory/disk admission, separate soft policy and fold debt, verify exact postings and permissions, and retain prior manifest on refusal. The 100 GB whole-fold disk arithmetic is conditional, not a measured peak. No format adoption.
