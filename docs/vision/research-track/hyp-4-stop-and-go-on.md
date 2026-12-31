@@ -97,3 +97,5 @@ All marks are the researcher's **proposals**.
 2. **4a's count on the invented tree.** Like 1a it needs no decision, download or phone.
 3. The proof for caps, only if the count passes.
 4. Nothing in the engine before a named need.
+
+*Added 31 December 2026 ([S8-T71](../../tasks/S8-T71.md)): the claims of 4a were searched for a counter-example [on paper](hyp-4-on-paper.md); they hold only under conditions that this page does not name, and nothing above was changed.*
