@@ -12,6 +12,11 @@ const scope = @import("core").scope;
 
 const io = std.testing.io;
 
+// S8-T65: reaches that file's tests; here, so that the source stamp stays as it was.
+test {
+    _ = @import("two_parts_test.zig");
+}
+
 const file_count = 90;
 const shared_words = [_][]const u8{ "zorv", "plim", "quass", "brindle", "vemt", "glorb", "tarn", "plumbex" };
 
