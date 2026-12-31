@@ -145,7 +145,7 @@ def settings_from(args) -> dict:
     if bool(args.index_ratio) != bool(args.ratio_measured_at):
         raise common.Refused("--index-ratio and --ratio-measured-at go together: a ratio is a measured one")
     return {"stage": args.stage, "way": args.way, "seed": args.seed, "rare_share": args.rare_share,
-            "scale": args.scale, "vocabulary": args.vocabulary,
+            "scale": args.scale, "vocabulary": args.vocabulary, "two_facts": args.two_facts,
             "target_bytes": common.stage_bytes(args.stage, args.scale),
             "searchd": str(searchd), "lib": str(lib), "searchd_sha256": hs.mb.sha256_file(searchd),
             "lib_sha256": hs.mb.sha256_file(lib), "batch_bytes": args.batch_bytes,
@@ -166,7 +166,7 @@ def step_corpus(args, root: Path, run_dir: Path) -> None:
     _refuse_output(run_dir, "settings.json", "corpus.json")
     _save(run_dir, "settings", settings)
     _read_settings[str(run_dir)] = _digest(run_dir)
-    name = gen_corpus.default_name(args.stage, args.seed, args.rare_share)
+    name = gen_corpus.default_name(args.stage, args.seed, args.rare_share, args.two_facts)
     top = root / name
     record = {"name": name, "made": False}
     if top.exists():
@@ -174,13 +174,13 @@ def step_corpus(args, root: Path, run_dir: Path) -> None:
             header = json.loads(handle.readline())
         wanted = {"seed": args.seed, "scale": args.scale, "target_bytes": settings["target_bytes"],
                   "track_shares": gen_corpus.track_shares(args.rare_share),
-                  "generator_version": gen_corpus.GENERATOR_VERSION}
+                  "generator_version": gen_corpus.generator_version(args.two_facts)}
         other = [k for k, v in wanted.items() if header.get(k) != v]
         if other:
             raise common.Refused("the corpus found at %s differs in %s" % (name, ", ".join(other)))
     else:
         made = gen_corpus.make_stage(root, settings["target_bytes"], name, args.seed, args.scale, args.rare_share,
-                                     vocabulary=args.vocabulary)
+                                     vocabulary=args.vocabulary, two_facts=args.two_facts)
         record.update({"made": True, "report": made})
     corpus = hc.read(top / "manifest.jsonl", top / "needles.jsonl")
     record.update({"manifest_sha256": corpus.manifest_sha256, "needles_sha256": corpus.needles_sha256})
@@ -324,7 +324,8 @@ def step_check(args, root: Path, run_dir: Path) -> None:
                 checks.append(hk.check_answer(folder, needle, other, labels, (), TOP_K, eligible=eligible, raw=raw))
             if not needle.asker:  # asked, on way a, by one who sees every file, as a folder index does
                 deep, _raw = _ask(server.port, params_of(needle, every, PLAN_DEPTH), timeout)
-                plan[needle.id] = {"kind": needle.kind, "results": hk.shape_of(deep)}
+                plan[needle.id] = {"kind": needle.kind, "results": hk.shape_of(deep),
+                                   "marks": hk.marks_of(folder, deep, labels if labelled else {}, every, eligible)}
                 # The serve door against the command line, both asked without labels, ten deep.
                 line = hk.results_of(hd.cli_query(searchd, index, needle.question, TOP_K, timeout_s=timeout))
                 doors.append((needle.id, needle.kind, hk.shape_of(results), hk.shape_of(line)))
@@ -539,6 +540,13 @@ def _unjudged(runs: list) -> list:
     return why
 
 
+def _load_row(row: dict) -> dict:
+    """A load's row as a report names it: the outcomes speak of places, not of an answer being "part" or "whole"."""
+    out = dict(row, outcomes={hk.LOAD_NAMES.get(k, k): v for k, v in row["outcomes"].items()})
+    out["share_all_places_by_deadline"] = out.pop("share_whole_by_deadline")
+    return out
+
+
 def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
     not_run = dict(not_run or {})
     by_way = {r["settings"]["way"]: r for r in runs}
@@ -621,10 +629,13 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
     builds, commands = [], []
     for step in STEPS[:-1]:
         commands.append("python3 scripts/ladder/harness_stage.py %s --root LADDER_ROOT --run RUN%s" % (
-            step, " --stage %s --way WAY --searchd SEARCHD --lib LIBRARY" % stage if step == "corpus" else ""))
+            step, " --stage %s --way WAY --searchd SEARCHD --lib LIBRARY%s"
+            % (stage, " --two-facts" if settings.get("two_facts") else "") if step == "corpus" else ""))
     commands.append("python3 scripts/ladder/harness_stage.py report --root LADDER_ROOT --run %s%s" % (
         primary["name"], " --with " + " ".join(r["name"] for r in runs[1:]) if len(runs) > 1 else ""))
     loads, load_rows, found, controls_by_way, memory, ratios = [], [], {}, {}, {}, {}
+    ranked, deep = {}, {}
+    kinds = {n.kind for n in corpus.stage_needles(stage)}
     for run in runs:
         way = run["settings"]["way"]
         build = dict(run["built"]["build"])
@@ -642,9 +653,11 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
             if run[step]:
                 loads += run[step]["loads"]
         if run["load"]:
-            load_rows += [dict(row, way=way) for row in run["load"]["rows"]]
+            load_rows += [dict(_load_row(row), way=way) for row in run["load"]["rows"]]
         if run["check"]:
             found["way %s" % way] = hk.figures(run["check"]["serve_checks"])
+            ranked["way %s" % way] = hk.two_places(corpus.stage_needles(stage), run["check"]["plan_answers"])
+            deep["way %s" % way] = hk.deep_answers(run["check"]["plan_answers"])
         controls_by_way["way %s" % way] = run["built"]["corpus_controls"]
         memory["way %s" % way] = {"highest_footprint_bytes": build["highest_footprint_bytes"],
                                   "under_16_gib": {True: "yes", False: "no", None: "not measured"}[
@@ -688,7 +701,7 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
     complete = bool(way_a) and way_a["built"]["build"]["status"] == "done" and not [
         m for m in missing if m.startswith("way a")]
     return {
-        "form": "ladder-report-v1", "stage": stage, "mark": mark, "commands": commands,
+        "form": "ladder-report-v2", "stage": stage, "mark": mark, "commands": commands,
         "commit": primary["built"]["commit"],
         "binaries": {"searchd_sha256": settings["searchd_sha256"], "library_sha256": settings["lib_sha256"]},
         "machine": _machine(loads),
@@ -705,7 +718,9 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
         "builds": builds, "load": load_rows, "gates_at_zero": gates,
         "figures": {"found_by_kind_serve": found, "exact_plan": exact, "serve": serve, "memory": memory,
                     "index_bytes_per_text_byte": ratios,
-                    "both_places_in_first_ten": hk.both_places(checks),
+                    "both_places_in_first_ten": hk.both_places(checks), "two_places": ranked, "deep_answers": deep,
+                    "kinds_by_sort": {sort: sorted(k for k in kinds if hk.sort_of(k) == sort)
+                                      for sort in hk.WORDS},
                     "unanswerable_questions_that_got_results": sum(
                         1 for c in checks if c["kind"] == "unanswerable" and c["results"])},
         "controls": controls,
@@ -751,6 +766,7 @@ def parser() -> argparse.ArgumentParser:
     setup.add_argument("--way", choices=("a", "b", "c"))
     setup.add_argument("--searchd", type=Path)
     setup.add_argument("--lib", type=Path)
+    setup.add_argument("--two-facts", action="store_true", help="plant the kinds of two different facts too")
     setup.add_argument("--seed", type=int, default=gen_corpus.SEED)
     setup.add_argument("--rare-share", type=float, default=gen_corpus.RARE_SHARE)
     setup.add_argument("--scale", type=int, default=1, help="divide all sizes (tests only)")

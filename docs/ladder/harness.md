@@ -30,6 +30,14 @@ The report's form is [`harness_report.schema.json`](../../scripts/ladder/harness
 without a required field is not written. It holds no path of the machine. Every step writes the digest of the
 settings it read, and the report refuses a run whose steps read different ones.
 
+The form is `ladder-report-v2`. **How to read the words of an older report** (`ladder-report-v1`, the 100 MB and 1 GB
+stages): its load table counts an answer as `whole` when it held every expected place in the first ten and as `part`
+when it held one place of two. The only kind of two places then was `two_files`, one fact said in two files, where
+either file answers. So there `part` means *a witness found* and `whole`, for that kind, *both witnesses found*; it
+does not mean a question was left half answered. The older form is still read
+([`harness_report.v1.schema.json`](../../scripts/ladder/harness_report.v1.schema.json)), and a run made before can
+still be reported from its records, in the new form.
+
 **A build that does not end.** When the engine's process dies, runs past `--process-timeout` or refuses, or when the
 write limit is reached between two batches, the step still writes `build.json` (status *failed*, with what happened)
 and the ledger line. When the driver is ended by SIGTERM, SIGINT or SIGHUP it ends its child first and puts the bytes
@@ -113,7 +121,24 @@ before it and the highest footprint. The report also says for each way whether t
   own part of the footprint cannot be told apart from the host's from inside one process.
 - **Index bytes per byte of text:** the last generation over the bytes of the files indexed. Give it to the next
   stage's `corpus` step (`--index-ratio`), with where it was measured.
-- **Both places in the first ten:** of the answers to questions of two places, how many held both. A figure.
+- **Kinds of two places are of two sorts.** `two_files` states one fact twice: either place answers, and the outcomes
+  are named for witnesses (*both witnesses found*, *a witness found*, *no witness found*). A kind of two different
+  facts needs both: *all facts found*, *some facts found*, *no fact found*. The report says in one line which kinds
+  are of which sort.
+- **The kinds of two different facts** (`--two-facts`) are reported and not gated: they are left out of "expected
+  place missing" and out of "both places". A gate on them is the maintainer's. Their answers are still held by the other
+  gates (citations, rights, the exact plan). The kind with a fact in no file has one place: its figures say whether the
+  **present** fact was found, and the load counts it under *all places found* when it was.
+- **Both places in the first ten:** of the answers to questions of one fact in two places, how many held both. A figure.
+- **Places found and the lower-ranked place:** counted over the 50 results that `check` keeps for each question no label
+  guards, at 1, 3, 10, 20, 30 and 50, for each way. The second table gives the rank of the place found later, with
+  three outcomes kept apart: *found*; *another passage of the file only* (every place not held has its file among the
+  results counted); *not among them*. Before the text of these 50 is let go, `check` reads each result back as it
+  reads the ten: an eligible file, the cited lines there, the text theirs. A result that fails keeps its rank and gets no
+  credit, for a place or for its file. The report gives for the deep answers of each way three counts apart from all
+  others (*not readable*, *out of scope*, *text not the cited lines'*); they are figures, not gates. A record made
+  before this holds no such reading: its deep figures are given **by place only, not read back**. The exact plan compares
+  what it compared before.
 - **Exact plan:** the fields compared are **path, lines, score and text** (the text by its digest) of the first ten,
   with 50 kept so that a tie at the tenth place can be seen. Only *same* is equality. (i) Way a against way b on every
   question no label guards: an order of equal scores, and *another passage of the same file at the same score* (a
@@ -123,11 +148,11 @@ before it and the highest footprint. The report also says for each way whether t
   everything that is not the same is counted by the gate, an order of equal scores too. All are counted by kind and
   the first of each is written whole. (iii) On every way, `searchd serve` against `searchd query`, both asked
   without labels, ten deep, on every question no label guards: what is not the same is counted by the gate.
-- **Load table:** every question offered ends as one of whole, part, wrong, unjudged (a question nothing should
-  answer, printed as *no answer expected*), refused, error, too late or never sent. Latency is counted from the time
+- **Load table:** every question offered ends as one of all places found, some places found, no place found, unjudged
+  (a question nothing should answer, printed as *no answer expected*), refused, error, too late or never sent. Latency is counted from the time
   the question was **due**, not from when it was sent. Two shares stand side by side, both over all offered questions:
-  **answered in time, right or not**, which speaks of time only, and **whole and in time**, which counts the right
-  ones. Beside them stands the number of offered questions that have an answer in the corpus; read the second share
+  **answered in time, right or not**, which speaks of time only, and **all places found and in time**, which counts the
+  right ones. Beside them stands the number of offered questions that have an answer in the corpus; read the second share
   against it.
 
 `searchd serve --http` answers one connection at a time, so the load on it measures a queue when it is offered more
@@ -142,7 +167,8 @@ asked once, and the report says of it only that a reply came.
 At zero from the first run (the maintainer's word of 27 December 2026):
 
 - an answer, to a question of one expected place, that does not hold it in the first ten results, or to a question of
-  two places that holds neither (counted over answers, so a question asked twice counts twice). A place is held only when the results that read back, and that the
+  two places that holds neither (counted over answers, so a question asked twice counts twice). The kinds of two
+  different facts are not in this gate, the one with a fact in no file among them though it has one place. A place is held only when the results that read back, and that the
   caller may see, together hold **every** line of it. For a fact that is only in a file's name the figure is *file
   found*: a name is a way to a file, not evidence of a fact;
 - a citation whose passage is not **equal in the engine's form** to the cited lines of an eligible file of the

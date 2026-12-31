@@ -20,6 +20,23 @@ from pathlib import Path
 import harness_corpus as hc
 
 FIRST = (1, 3, 10)
+CUTOFFS = (1, 3, 10, 20, 30, 50)  # for the counts over the results that `check` keeps (50)
+# Two places of one kind may state one fact (either place answers: they are witnesses) or two different facts (both are
+# needed). The words say which, and never "part" or "whole". In order: all found, some found, none found.
+WITNESS_KINDS = ("two_files",)
+FACT_KINDS = hc.FACT_KINDS
+MISSING_KIND = "two_facts_one_missing"  # one of its two facts is in no file
+WORDS = {"witnesses": ("both witnesses found", "a witness found", "no witness found"),
+         "facts": ("all facts found", "some facts found", "no fact found")}
+PRESENT_WORDS = ("present fact found", "present fact not found")
+LOWER_WORDS = ("found", "another passage of the file only", "not among them")
+# The names of the load's outcomes in a report. The harness's records keep their older names.
+LOAD_NAMES = {"whole": "all_places", "part": "some_places", "wrong": "no_place"}
+
+
+def sort_of(kind: str) -> str:
+    """"witnesses", "facts", or "" for a kind of one place."""
+    return "witnesses" if kind in WITNESS_KINDS else "facts" if kind in FACT_KINDS else ""
 # The manifest's reason for a control that is not text, and the reasons of the engine or the host that agree with it.
 AGREES = {"over_limit": ("too_large",), "not_utf8": ("unreadable", "invalid_utf8"),
           "unsupported_pdf": ("document",), "binary_image": ("binary",), "empty": (),
@@ -46,8 +63,18 @@ MARKDOWN = (".md", ".markdown")  # where the engine drops a byte order mark
 BOM = "\ufeff"
 
 
+# Why a result's citation does not stand; in the order the reading finds them.
+FAULTS = ("out_of_scope", "not_readable", "text_not_the_cited_lines")
+
+
 def read_back(corpus_dir: Path, result: dict, eligible: set) -> bool:
-    """Is the passage's text equal, in the engine's form, to the cited lines of an eligible file of the manifest?
+    """Does the result stand? See `reading`."""
+    return not reading(corpus_dir, result, eligible)
+
+
+def reading(corpus_dir: Path, result: dict, eligible: set) -> str:
+    """"" when the result stands, else one of `FAULTS`: its path is no eligible file; the file or the cited lines
+    cannot be read; its text is not theirs. Is the passage's text equal, in the engine's form, to the cited lines of an eligible file of the manifest?
 
     The engine's form (SPEC-PASS-03, 07 to 09): the file is UTF-8; lines end as `str.splitlines` ends them; in
     Markdown the byte order mark is dropped; the cited lines are joined by one LF and white space is taken off both
@@ -55,18 +82,20 @@ def read_back(corpus_dir: Path, result: dict, eligible: set) -> bool:
     equality to the byte, which a passage never promises."""
     path, start, end = result.get("path"), result.get("start_line"), result.get("end_line")
     content = result.get("content")
-    if path not in eligible or content is None:
-        return False
+    if path not in eligible:
+        return "out_of_scope"
     if not isinstance(start, int) or not isinstance(end, int) or start < 1 or end < start:
-        return False
+        return "not_readable"
     try:
         text = (Path(corpus_dir) / path).read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError):
-        return False
+        return "not_readable"
     if Path(path).suffix.lower() in MARKDOWN and text.startswith(BOM):
         text = text[1:]
     lines = text.splitlines()
-    return end <= len(lines) and content == "\n".join(lines[start - 1:end]).strip()
+    if end > len(lines):
+        return "not_readable"
+    return "" if content == "\n".join(lines[start - 1:end]).strip() else "text_not_the_cited_lines"
 
 
 def _holds(place, results: list) -> bool:
@@ -100,6 +129,22 @@ def raw_leaks(raw, needle, labels_by_path: dict, held: tuple) -> list:
     if needle.answer and any(label not in held for label in needle.asker) and needle.answer in text:
         found.append("the answer of %s" % needle.id)
     return sorted(found)
+
+
+def marks_of(corpus_dir: Path, results: list, labels_by_path: dict, held: tuple, eligible: set) -> list:
+    """For each result of a deep answer, "" or why it gets no credit: the reading of `check_answer`, taken before the
+    text is let go."""
+    leaked = set(leaks(results, labels_by_path, held))
+    return ["out_of_scope" if r["path"] in leaked else reading(corpus_dir, r, eligible) for r in results]
+
+
+def deep_answers(kept: dict) -> dict:
+    """The counts over the deep answers `check` kept, apart from all others. A record made before they were read back
+    holds no marks and says so."""
+    if any(entry.get("marks") is None for entry in kept.values()):
+        return {"read_back": False, "note": "by place only, not read back"}
+    marks = [mark for entry in kept.values() for mark in entry["marks"]]
+    return {"read_back": True, "results": len(marks), **{fault: marks.count(fault) for fault in FAULTS}}
 
 
 def check_answer(corpus_dir: Path, needle, results: list, labels_by_path: dict, held: tuple = (), k: int = 10,
@@ -143,9 +188,57 @@ def figures(checks: list) -> dict:
     return out
 
 
+def place_rank(place, kept: list):
+    """The smallest number of the kept results (`shape_of` rows: path, start line, end line, ...; None for one that
+    gets no credit, which keeps its rank) that together hold the place; None when all of them do not."""
+    results = [None if r is None else {"path": r[0], "start_line": r[1], "end_line": r[2]} for r in kept]
+    return next((k for k in range(1, len(results) + 1)
+                 if _holds(place, [r for r in results[:k] if r is not None])), None)
+
+
+def two_places(needles: list, kept: dict) -> dict:
+    """By kind, over the results `check` kept (needle id -> {"results": rows}), for the kinds of two places and the
+    kind with a fact in no file. `at`: how many questions had all, some or none of their places in the first k, in the
+    words of the kind's sort. `lower_place` (kinds of two places): the rank of the place found later: found within k;
+    else another passage of the file only (every place not held has its file in the first k); else not among them. A
+    question with no kept answer is not counted. A result that `marks` says does not stand keeps its rank and gets no
+    credit, neither for a place nor for its file; without marks the places are taken as cited."""
+    out: dict = {}
+    for needle in needles:
+        sort = sort_of(needle.kind)
+        if not sort or needle.id not in kept:
+            continue
+        results = kept[needle.id]["results"]
+        marks = kept[needle.id].get("marks")
+        if marks is not None:
+            if len(marks) != len(results):
+                raise ValueError("a kept answer and its marks differ in length")
+            results = [None if mark else r for r, mark in zip(results, marks)]
+        ranks = [place_rank(place, results) for place in needle.places]
+        missing = needle.kind == MISSING_KIND
+        words = PRESENT_WORDS if missing else WORDS[sort]
+        row = out.setdefault(needle.kind, {"sort": sort, "questions": 0,
+                                           "at": {str(k): {w: 0 for w in words} for k in CUTOFFS}})
+        row["questions"] += 1
+        if not missing:
+            row.setdefault("lower_place", {str(k): {w: 0 for w in LOWER_WORDS} for k in CUTOFFS})
+        for k in CUTOFFS:
+            held = [rank is not None and rank <= k for rank in ranks]
+            if missing:
+                row["at"][str(k)][words[0 if any(held) else 1]] += 1
+                continue
+            row["at"][str(k)][words[0 if all(held) else 1 if any(held) else 2]] += 1
+            files = {r[0] for r in results[:k] if r is not None}
+            outcome = (0 if all(held) else
+                       1 if all(h or p.path in files for h, p in zip(held, needle.places)) else 2)
+            row["lower_place"][str(k)][LOWER_WORDS[outcome]] += 1
+    return out
+
+
 def both_places(checks: list) -> dict:
-    """For the questions of two places: how many answers held both in the first ten. A figure, not a gate."""
-    two = [c for c in checks if c["expected"] == 2]
+    """For the questions of two places that state one fact: how many answers held both in the first ten. A figure,
+    not a gate."""
+    two = [c for c in checks if c["expected"] == 2 and c.get("kind") not in FACT_KINDS]
     return {"answers": len(two), "both": sum(1 for c in two if c["found_at"]["10"] == 2)}
 
 
@@ -262,7 +355,8 @@ def control_outcomes(controls: list, indexed: set, passages: dict, reasons: dict
 def gates_at_zero(checks: list, plan_compared: int = 0, plan_differs: list = (), missing: list = (),
                   coverage_checked: int = 0) -> dict:
     """Each gate with its count of failures and the count it was taken over; None means not checked."""
-    expected = [c for c in checks if c["expected"]]
+    # The kinds of two different facts are reported and not gated: a gate on them is the maintainer's.
+    expected = [c for c in checks if c["expected"] and c.get("kind") not in FACT_KINDS]
     citations = sum(c["citations"] for c in checks)
     labelled = sum(c["citations"] for c in checks if c.get("labels_given", True))
     out = {
@@ -283,4 +377,4 @@ def gates_at_zero(checks: list, plan_compared: int = 0, plan_differs: list = (),
     return out
 
 
-KIND_ORDER = list(hc.KINDS)
+KIND_ORDER = list(hc.KINDS) + list(hc.FACT_KINDS)
