@@ -6,20 +6,20 @@ Marks: *(code)* read in today's engine; *(measured size)* the size of a file tha
 
 ## In short
 
-1. Today one changed file writes the whole index: 238.7 MB at the ladder's 100 MB stage, 2,355.9 MB at 1 GB *(model; at 1 GB also measured)*. It reads nearly all of it too.
+1. Today one changed file writes the whole index: 238.7 MB at the ladder's 100 MB stage, 2,355.9 MB at 1 GB *(model)*. It reads nearly all of it too.
 2. **Proposed: today's index stays as it is, and a second, small index of the same form lies beside it.** It holds every file changed since, and is written whole at each update. A short list says which files of the large one no longer count. `MANIFEST` binds all three.
-3. One changed file then writes 3.8 MB and 11.9 MB, the large rewrites spread in *(model)*. About half of that is the rewrite of the large part, once in 120 and in 384 updates.
+3. One changed file then writes 4.5 MB and 13.8 MB, the large rewrites spread in *(model)*. That misses the marks [small writes](small-writes.md) set ([below](#what-the-figures-say)). A little under half of it is the rewrite of the large part, once in 120 and in 384 updates.
 4. **All seven sections go into the small part,** the list of read files and the file names among them. Any one left whole would follow the library again.
-5. A file is marked dead **as a whole and never passage by passage**. No stale passage can then live on beside a new version.
+5. A file is marked dead **as a whole and never passage by passage**. So no single old passage can be left alive while the rest of its file is dead. A whole old file still could be, and [checks at publication](#one-live-version-of-each-file) look for that.
 6. **First step: a question over two parts answers bit for bit as over one.** It needs no form on disk and no decision. It saves nothing, and all the rest falls if it fails.
-7. A third part between the two brings 11.9 MB to 2.5 MB *(model)*. The form should allow it from the start; the writer need not make it.
-8. Eight segments, merged by the rule as drawn, write **more** than two parts at 1 GB: 30.1 MB *(model)*.
+7. A third part between the two brings 13.8 MB to 3.0 MB *(model)*. The form should allow it from the start; the writer need not make it.
+8. Eight segments, merged by one reading of the rule as drawn, write **more** than two parts at 1 GB: 30.1 MB *(model)*.
 9. What gets worse: a question joins two parts, and removed text stays on the disk until the large part is rewritten.
 10. Five questions go to the maintainer: [VQ-399 to VQ-403](../open-questions.md#questions-of-the-design).
 
 ## What today's engine does
 
-**No update carries a wrong answer that this reading found.** One documented difference from a fresh index stands [below](#the-exceptions).
+**No update was found to carry a wrong citation.** The differences from a fresh index that this reading and its [Test](../../tasks/S8-T56.md#test-opus-56-31-dec-2026) found stand [below](#the-exceptions).
 
 `applyParsed` in [`apply.zig`](../../../zig/src/core/apply.zig) takes the writer's lock, opens the last generation (`openPrevious`), makes tables of all files (`loadPrevious`), applies the changes, writes everything (`buildGeneration`) and publishes (`publication.publishDecoded`). Only named files are analysed. Then all is written *(code)*.
 
@@ -59,7 +59,7 @@ Rules that a test can hold. "Follows the change" means: ten times the library, t
 | I7 | **Memory** at an update follows the change; at a fold it has a stated limit | No: tables over all files, and about 2.3 MiB for each 1,000 files ([what an update holds](../../incremental-indexing.md#what-an-update-holds-in-memory-s6-t34)) |
 | I8 | **Time** at an update follows I3, I6 and I7. Not modelled here | No |
 | I9 | **A question** pays for the parts there are, at most a fixed number, and never for how many updates there have been | **Met**: one part |
-| I10 | **An open** reads what is new to this handle, and a head that does not grow with names that wait, names left out, blank files or roots | No |
+| I10 | **An open** reads what is new to this handle, and a head that does not grow with names that wait, names left out, blank files or roots | No. **The design meets it for names, not for roots:** they still grow the head |
 | I11 | **No record of an untouched file changes,** wherever the changed file sorts | No |
 
 **The folder command breaks I6 in any shape.** `searchd index --update` reads and hashes every file of the folder, since a time stamp decides nothing *(code, `indexFolderIncremental`)*. At 1 GB that is 1,000 MB of the user's files. Only a host that names its changes gets an update whose reading follows them. This design leaves that open.
@@ -114,7 +114,12 @@ For (b). In (c) and (d) "the small part" is the newest one.
 
 ### The fold, and what bounds it
 
-**A fold is today's update.** The base is "the generation before", the small part's files are "the batch". The merge that writes the lists in order exists and is tested *(code, `mergeStreamedMode`)*. So no second way of writing is needed.
+**A fold uses today's merge, and needs one new thing beside it.**
+
+- *What exists:* the merge that writes the lists in order. It takes **one** earlier index and passages that were *just analysed* *(code, `mergeStreamedMode`, `buildGeneration`)*.
+- *What does not:* carrying passages from a **second** earlier index. A file of the small part would otherwise have to be cut and analysed again from its bytes.
+- *Who needs it:* a root that keeps no text (`retain_source: false`), since it has no such bytes. Also a rename and a new label on a file of the base, which carry its text into the small part.
+- **Open:** what a fold does for a root that keeps no text, if that carrying is not built. [G2](../tasks/G2-removal-marks.md) names such roots as open too.
 
 [Pull request 40's answer](../reviews/2026-12-28-pull-request-40-answered.md) asks for a limit in bytes, apart for each cost. At 1 GB:
 
@@ -123,7 +128,7 @@ For (b). In (c) and (d) "the small part" is the newest one.
 | Written | 2,355.9 MB | *(model; batch 8 of way a wrote the same)* |
 | Of it scratch | 484.6 MB | *(measured, batch 8 less its generation)* |
 | Read | 1,882.8 MB | *(model)* |
-| Highest memory | at most 1,336 MiB, a 63.5 MB request among it | *(measured, batch 8, the whole process)* |
+| Highest memory | 1,336 MiB for a batch of 3,778 files; 2,646 MiB for one of 10,000 | *(measured, batches 8 and 7, the whole process with its request)*. **A fold was not measured.** It takes 384 files with single changes, 3,800 with 100 at once, twice that at twice the limit |
 | Kept for old readers | 1,871.3 MB | *(measured size)* |
 | Time | 5.4 s for batch 8, with 47 MB of new text *(measured)*; about 4.0 s without *(arithmetic, [the stage page's line](../../../benchmarks/ladder/1gb/README.md#way-as-seconds-about-30-to-65-minutes))* | One laptop. A phone's is not known |
 
@@ -144,10 +149,24 @@ None of (b), (c), (d) forces an unequal answer *(reasoning)*. Two easy savings w
 
 **Two places for each file.** Readers know the table of files, the writer knows the state. A blank file whose text is not kept has no entry in the first, only in the second. So the list holds both, and "none" for a missing one.
 
-**No corrections stored, at first.** Today's engine already counts a word over just the passages an asker may see (`scope.documentFrequency`, `Statistics`), exactly, from the word's list. **A dead file is a file that nobody may see.** Its passages belong to no group that counts. Then the same code gives the count of a fresh index *(reasoning)*.
+**No corrections stored, at first.** Today's engine can count a word over just the passages an asker may see, from the word's list (`scope.documentFrequency`, `Statistics`). A dead file is a file that nobody may see. That gives the count of a fresh index **on one condition: in a part with dead files, no way out may use a stored number.** Today's code has such ways out, for speed, wherever nothing is hidden. Stored numbers hold the dead. One place forgotten gives a wrong score and no error.
 
-- *What it costs:* the quick way for an asker who sees everything (`Folder.hidesNothing`) falls away in a part with dead files. The count is then taken from the list and not from the word's entry. A question reads that list anyway to score.
-- *Where it could hurt:* near spellings and verb forms ask of many words whether any live passage holds them. `heldInScope` stops at the first *(code)*, so only words that live in dead files alone are read through.
+| Stored number | Used today when *(code)* | In a part with dead files |
+| --- | --- | --- |
+| Average length and number of passages, head of `lexical` | No view is set | Never used. Summed over the live passages |
+| A word's stored frequency | No view is set; also `topTerms` | Never used, `topTerms` included. Counted from the list |
+| The way out of `visibleCollection` for no labels and no mask | Every question of a plain index | Closed: a view is always made |
+| `RootMask.allowsEvery` | A request names all roots | Closed: all roots is not all passages |
+| `Folder.hidesNothing` | An asker who sees everything | Says no |
+| Titles: files, summed length, length of each list (`title_field.scoreQuery`) | No mask and no label | Counted over live files |
+| File names: files, both summed lengths, length of each list (`filename_field.scoreQuery`) | The same | Counted over live files |
+| Terms and postings in the head | `index_status`, the report of an update | Never used, and [no sum either](#what-else-must-hold) |
+| The table of groups made at first use | A view is set | A dead passage is put in no group **and** is not taken for one that is counted alone |
+
+`document_count` as the depth of the cut may stay: it is only larger. Step 1 plants [one fault for each row](#what-proves-each-step-and-what-would-stop-it).
+
+- *What it costs:* the quick ways out fall away in a part with dead files. A question reads a word's list anyway to score.
+- *Where it could hurt:* near spellings and verb forms ask of many words whether a live passage holds them. `heldInScope` stops at the first *(code)*. But for near spellings `fuzzy.scan` then asks `keyFrequency` of every word that is held, and that counts the **whole** list as soon as there is a view. With dead files there always is one. The table of counts made at the first question softens it; what that table costs at 1 GB is not known.
 - **Not timed.** If step 1 shows it too slow, stored corrections come back, with [VQ-212](../open-questions.md) and HYP-2's step 2c.
 
 ## Three ways for a record to find its file
@@ -177,12 +196,21 @@ Asked by [the answer to two later comments](../reviews/2026-12-31-two-later-comm
 
 ### The exceptions
 
-All stand today:
+All stand today. They are the differences this reading and its Test found, and there may be more.
 
 - The state's history: where a file came from, a time the host gave, the generation's number. **What must agree:** root, path, size, hash, status, chunker, number of passages, labels.
-- A file that could not be read this time keeps its old text; a fresh index has none.
+- A file that could not be read this time keeps its old passages; a fresh index has none. So do content refused for its hash, its size or its encoding, and files left over when a run reaches its limit of bytes (`max_total_bytes`). *A file over the limit for one file is dropped,* as in a fresh index.
+- **An update with another `--max-chars`** keeps the old passages of untouched files, while `MANIFEST` names the new size for all. Known since [S6-T56](../../tasks/S6-T56.md). *(run, by the Test: one file had 1 passage after the update and 13 in a fresh index.)*
 - An import keeps the order of its input for equal scores until its first update.
-- **A host's `move` between two kinds of file.** `move` takes no content and keeps the passages, by [its contract](../../folder-knowledge-implementation.md). If `a.md` becomes `a.txt`, the passages stay cut as Markdown *(code, `buildGeneration` carries `file.chunker`)*. A fresh index cuts them by lines. The next time the host names the file it is cut anew. Found in this reading; **no test of it was found, and no engine was asked.** It is [VQ-403](../open-questions.md#questions-of-the-design).
+- **A host's `move` between two kinds of file.** `move` takes no content and keeps the passages, by [its contract](../../folder-knowledge-implementation.md). If `a.md` becomes `a.txt`, they stay cut as Markdown; a fresh index cuts them by lines. *(run, by [the Test](../../tasks/S8-T56.md#item-10-the-move), on package 0.14.11):*
+
+  | | After the `move` | A fresh index |
+  | --- | --- | --- |
+  | Passages | 3, `md-section-v1` | 1, `line-window-v1` |
+  | A question for two words | 2 results, lines 5–8 and 1–4 | 1 result, lines 1–11 |
+  | `find` for one word | Score 1.709, with a section | 0.810, no section |
+
+  Naming the file again, with the same bytes, cuts it anew. No citation is wrong. After such a move `list_files` names the old way of cutting and `outline` the new one. It is [VQ-403](../open-questions.md#questions-of-the-design).
 
 ### One live version of each file
 
@@ -201,21 +229,30 @@ All stand today:
 | **V1.** Every path in the new part is looked up in each older part. Found there means dead there | One lookup a file of the small part | One for each older part |
 | **V2.** Every path the update removed, or renamed away, is dead in each older part and absent from the new one | The same | The same |
 | **V3.** In the new part each file's passages, counted in `documents`, are the number in its state record; the SHA-256 in `source` is the state's | The small part only | The new part only |
-| **V4.** Live files, live passages and their summed lengths, by adding up the parts less the dead, equal the last generation's figures with this update's changes applied | From the parts' heads and the lists | The same |
-| **V5.** After a fold: the live paths before and after are the same list, and nothing is dead | At a fold | At every merge |
+| **V4.** Live files and live passages, added up over the parts less the dead, equal the last generation's with this update's changes applied | From the states and the lists | The same |
+| **V5.** After a fold: path, hash, status, number of passages and labels of every live file equal the live state before it, and nothing is dead | At a fold | At every merge |
+| **V6.** The new list of dead files is the old list **and exactly the places this update names,** no other gone and no other come | The base's list | The list of each older part |
+| **V7.** Each file of the new part is put together from its passages and its `source` record, and hashed. The hash is the state's. *Only where the root keeps its text* | All files of the small part; at a fold, all that came from it | The new or merged part |
+| **V8, one of rights.** In the new part each record's labels are the labels in the state | The small part; at a fold, all | The same |
 
 A check that fails ends the update. Nothing is published, and the last generation stays.
 
+**Why each of the last four is there** *(reasoned by the Test)*: an older removal that comes back while another file of the same size vanishes passes V1 to V4, and V6 sees it. A fold that takes the base's old version of a changed file, state and passages alike, needs V5's hash. Old passages in the right number need V7. V8's slip would show text to somebody who has lost the right to it.
+
+**Where a root keeps no text, no check at publication is named for old passages in the right number.** `source` then holds nothing to put the file together with. Only a test can find it, and it stays under [least certain](#not-checked-and-least-certain).
+
+**What the checks read.** V4 counts passages from the state's records, which the lookup reads already, so the model has no line for it. It no longer sums lengths: the base's lengths have no index, and all would be read to a dead file's place, against I6. V7 and V8 read back the part that was just written. That follows the changes since the last fold, and the model does not count it.
+
 | The comment's case | In parts | Which check sees a slip |
 | --- | --- | --- |
-| **A replacement with no passages** | The new part holds a state record with 0 passages, and a table entry if the text is kept. The old place is dead | V1 over the *state*, V3, V4 |
-| **A removal** | The old place is dead | V2, V4 |
-| **A label changed on a root** | `MANIFEST` alone. No file gets a second version | V4. A test: no record repeats a root's label |
-| **A rename onto an occupied path** | One new file; **two** dead places, the old path's and the old text's at the new path | V1 for the second, V2 for the first, V4 |
+| **A replacement with no passages** | The new part holds a state record with 0 passages, and a table entry if the text is kept. The old place is dead | V1 over the *state*, V3, V4, V6 |
+| **A removal** | The old place is dead, and stays so until a fold | V2 now, V6 at each later update, V5 at the fold |
+| **A label changed on a root** | `MANIFEST` alone. No file gets a second version | V6: no list changes. That no record repeats a root's label is held by a test. A label of a *file*: V8 |
+| **A rename onto an occupied path** | One new file; **two** dead places, the old path's and the old text's at the new path | V1 for the second, V2 for the first, V6 for both; V7 for the carried text |
 
-**Marking by file ends the counterexample itself:** the list has no way to say "the second passage is dead and the first is not". What is left to go wrong is a whole old file left alive, and V1 looks for just that.
+**Marking by file ends the counterexample itself:** the list has no way to say "the second passage is dead and the first is not". What is left to go wrong is a whole old file left alive (V1, V2, V6), or old text written into the new part (V7).
 
-**In a test,** a separate reader of the files, sharing no code with the writer, lists path, hash and passage ids of every live file and compares them with a fresh index's list after every change.
+**In a test,** a separate reader of the files, sharing no code with the writer, lists path, hash, labels and passage ids of every live file and compares them with a fresh index's list after every change.
 
 ### What else must hold
 
@@ -225,11 +262,22 @@ A check that fails ends the update. Nothing is published, and the last generatio
 | **`both`, `filename`** | Record path | The same | None for parts |
 | **The best passage of a file** | The smaller passage id | The same. Ids do not depend on parts | — |
 | **`find`** | Root, then path, line, number | The same, over the joined list | None for parts |
-| **`scan`, `list_files`** | Path order; a cursor names its generation | A merge of the parts' tables by path | None for parts |
-| **Counts over what the asker may see** | Passages, words, lengths; in titles and file names each their own | Summed over parts as whole numbers, dead files out, before any division | "a hidden label domain inside one root is indistinguishable from absent in every payload" ([`apply_test.zig`](../../../zig/src/tests/apply_test.zig)): the pattern to copy |
+| **`scan`, `list_files`** | Root, then path; a cursor names its generation | A merge of the parts' tables by root, then path. By the whole path it would differ where root names begin alike (`a`, `a-b`) | None for parts |
+| **Counts over what the asker may see** | Passages, words, lengths; in titles and file names each their own | Summed over parts as whole numbers, dead files out, before any division. [No stored number](#the-list-of-dead-files) in a part with dead files | "a hidden label domain inside one root is indistinguishable from absent in every payload" ([`apply_test.zig`](../../../zig/src/tests/apply_test.zig)): the pattern to copy |
+| **The number of different words** (`terms`) | The head | **A union, never a sum:** a word in both parts counts once, a word in dead files only not at all. **Open:** what the report of an update then holds for `terms`, since a union walks the whole dictionary and I6 forbids it | None for parts |
+| **The shared count of a word group** | The largest count among its members | Each member is summed over the parts **first**, then the largest is taken. The other order gives another score | None for parts |
+| **`read_chunk`, `evidence` by id** | The first record with the id, then "not found" if it is not visible | A passage whose text and lines did not change has **the same id** in the dead old version and in the live new one. The **live** record is looked for in every part before "not found" | None for parts. New, and among step 1's first |
+| **`evidence`'s neighbours** | By number in the index | By number in the passage's own part, from a live record | None for parts |
+| **`read_span`, `outline`, `profile`** | One file | The part where the file is live, the small one asked first | None for parts |
+| **`profile.same_as`, `folder_profile.copies`** | Over all files | Over the live files of all parts | None for parts |
+| **`folder_profile`'s kinds, dates, folders; `list_sources`** | Over all files | Joined over parts, without the dead | None for parts |
+| **Top words of both profiles** | By frequency in the library | From frequencies summed over parts | None for parts |
+| **`index_status`** | Heads, `chunkers`, `has_source` | Postings are a sum of live ones; `terms` as above; the ways of cutting are a union, since a part without Markdown lists one | None for parts |
+| **Warnings** ("no file has this word", "also searched as") | From the one index | From all parts together | None for parts |
+| **`per_file`** | After the cut list is made | A file lies in one part, so it holds; applied after the join | None for parts |
 | **Titles** | Made in memory from the paths (`title_field.derive`) | One for each part; files and lengths summed. The title's part is added to the file's best passage inside its part | None for parts |
 | **File names** | Their own words and counts | The same way | "S4-T13 ruling 4", for files |
-| **Folded, near and verb forms** | From the one dictionary | The candidates are the union over parts of words with a live passage. Any limit on their number falls **after** the union | None for parts |
+| **Folded, near and verb forms** | From the one dictionary | **The question that starts them,** does any passage hold the word, is asked over all parts. The candidates are the union over parts of words with a live passage. Any limit on their number falls **after** the union | None for parts |
 | **Hidden or dead** | Hidden is left out before any offer | Dead is asked at the same place, before any offer, and left out of the counts | The label test, for hidden |
 | **A file in one part** | — | **All passages of a file in one part:** its best passage and title are decided before the cut | V1 |
 | **Join** | One list | Each channel's list joined over parts, then ranked, then fused **once**. The other channel's score comes from the passage's own part | VT-SEG-01, not written |
@@ -251,7 +299,7 @@ A check that fails ends the update. Nothing is published, and the last generatio
 | (b), fold | As (a) | One part, no list |
 | (c), (d) | The new part, the list of each part that lost a file; at a merge the merged part | All parts and lists |
 
-- **A crash before the rename:** the last generation is whole. New files lie there unnamed; the next prune takes them, as now.
+- **A crash before the rename:** the last generation is whole. New files lie there unnamed. As today, a later prune takes them only when `keep_generations` is given, and only numbers below the new one; and a leftover with both large files counts as a kept generation *(code, `lifecycle`)*. The nine rules mend that, since they count complete generations only.
 - **After it:** the new one is whole. All its files were there before.
 - **A crash while the first small part is added** is no special case: the base is not touched.
 - **State and searchable part come from one `MANIFEST`.** The state is never believed alone. So it is today.
@@ -265,28 +313,30 @@ A check that fails ends the update. Nothing is published, and the last generatio
 
 **Written for one update, the mean, with every fold spread in** (in brackets: of it, folds). No fold is left owed, but in the column "as drawn".
 
+**"As drawn" is one reading.** [Small writes](small-writes.md#merging) says to merge "the smallest neighbours in size, so that together they are at most ten times the largest of them". That does not fix how many. *Four* is the choice of HYP-2's program, and it is taken here. The page also leaves merging to the host up to 16 segments.
+
 *100 MB stage: 7,288 files*
 
 | Change | today | two parts | three parts | eight, merged as drawn | eight at most, by levels |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| one file added, sorts last | 238.7 | 3.8 (2.0) | 1.2 (0.797) | 3.2 (3.1) | 0.546 (0.480) |
-| one file added, sorts first | 238.7 | 3.8 (2.0) | 1.2 (0.797) | 3.2 (3.1) | 0.546 (0.480) |
-| one file's text changed | 238.7 | 3.8 (2.0) | 1.2 (0.797) | 3.2 (3.1) | 0.556 (0.483) |
+| one file added, sorts last | 238.7 | 4.5 (2.0) | 1.4 (0.926) | 3.2 (3.1) | 0.667 (0.583) |
+| one file added, sorts first | 238.7 | 4.5 (2.0) | 1.4 (0.926) | 3.2 (3.1) | 0.667 (0.583) |
+| one file's text changed | 238.7 | 4.5 (2.0) | 1.4 (0.926) | 3.2 (3.1) | 0.677 (0.586) |
 | one file removed | 238.6 | 2.0 (2.0) | 0.418 (0.414) | 3.1 (3.1) | 0.120 (0.109) |
-| one file renamed | 238.7 | 3.8 (2.0) | 1.2 (0.797) | 3.2 (3.1) | 0.556 (0.483) |
-| 100 files changed at once | 238.7 | 39.8 (19.9) | 27.9 (18.7) | 20.9 (17.8) | 27.2 (21.1) |
+| one file renamed | 238.7 | 4.5 (2.0) | 1.4 (0.926) | 3.2 (3.1) | 0.677 (0.586) |
+| 100 files changed at once | 238.7 | 46.4 (19.9) | 33.7 (21.6) | 20.9 (17.8) | 32.4 (24.5) |
 | one label changed on a whole root | 238.7 | 0.002 | 0.002 | 0.002 | 0.002 |
 
 *1 GB stage: 73,773 files*
 
 | Change | today | two parts | three parts | eight, merged as drawn | eight at most, by levels |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| one file added, sorts last | 2,355.9 | 11.9 (6.1) | 2.5 (1.7) | 30.1 (30.1) | 0.675 (0.594) |
-| one file added, sorts first | 2,355.9 | 11.9 (6.1) | 2.5 (1.7) | 30.1 (30.1) | 0.675 (0.594) |
-| one file's text changed | 2,355.9 | 11.9 (6.1) | 2.5 (1.7) | 30.1 (30.1) | 0.740 (0.611) |
+| one file added, sorts last | 2,355.9 | 13.8 (6.1) | 3.0 (1.9) | 30.1 (30.1) | 0.830 (0.727) |
+| one file added, sorts first | 2,355.9 | 13.8 (6.1) | 3.0 (1.9) | 30.1 (30.1) | 0.830 (0.727) |
+| one file's text changed | 2,355.9 | 13.8 (6.1) | 3.0 (1.9) | 30.1 (30.1) | 0.896 (0.744) |
 | one file removed | 2,355.9 | 6.1 (6.1) | 0.882 (0.871) | 30.1 (30.1) | 0.194 (0.140) |
-| one file renamed | 2,355.9 | 11.9 (6.1) | 2.5 (1.7) | 30.1 (30.1) | 0.740 (0.611) |
-| 100 files changed at once | 2,355.9 | 120.3 (62.0) | 55.4 (37.4) | 48.3 (45.3) | 39.2 (31.7) |
+| one file renamed | 2,355.9 | 13.8 (6.1) | 3.0 (1.9) | 30.1 (30.1) | 0.896 (0.744) |
+| 100 files changed at once | 2,355.9 | 139.5 (62.0) | 67.0 (43.2) | 48.3 (45.3) | 47.9 (40.2) |
 | one label changed on a whole root | 2,355.9 | 0.002 | 0.002 | 0.002 | 0.002 |
 
 The ladder has one root, so "a whole root" is the library. The small figure holds only if a root's labels leave the records. Else every column is today's.
@@ -299,7 +349,7 @@ The ladder has one root, so "a whole root" is the library. The small figure hold
 | one file's text changed | 1,865.1 | 30.1 | 25.6 | 24.4 | 27.2 |
 | one file removed | 1,864.0 | 24.4 | 24.4 | 24.4 | 24.4 |
 | one file renamed | 1,864.0 | 30.1 | 25.6 | 24.4 | 27.2 |
-| 100 files changed at once | 1,866.4 | 81.0 | 42.5 | 25.8 | 34.4 |
+| 100 files changed at once | 1,866.4 | 81.0 | 42.5 | 25.8 | 32.7 |
 
 24.35 MB of each is one thing: the base's state and its table of sources, read whole to find a path. At 100 MB it is 2.41 of 4.2 MB for a changed text. [Step 4](#a-path-of-steps) takes that out.
 
@@ -315,12 +365,24 @@ The ladder has one root, so "a whole root" is the library. The small figure hold
 
 ### What the figures say
 
-- **Two parts bring nearly all of it:** 62 and 198 times less than today for one changed text.
-- **The 100 at once is the weak row:** 6 and 20 times. A hundred files are 2.5 MB of index.
+- **Two parts bring most of it:** 53 and 171 times less than today for one changed text.
+- **The 100 at once is the weak row:** 5 and 17 times. A hundred files are 2.5 MB of index.
 - **The worst update is as large as today's,** in every shape. It comes once in hundreds and not each time.
-- **The rule of merging matters more than the number of parts.** As drawn, eight segments write 30.1 MB for a change at 1 GB. With single changes the rule "more than eight: merge the four smallest" soon takes in large ones. By levels eight would write 0.7 MB.
+- **The rule of merging matters more than the number of parts.** In this reading of the drawn rule eight segments write 30.1 MB for a change at 1 GB: with single changes, merging the four smallest of more than eight soon takes in large ones. Another reading would give another figure. By levels eight would write 0.9 MB.
 - **A short run hides that.** The registered program [`delta_model.py`](../../../scripts/research/delta_model.py), unchanged, gives eight segments 0.57 MB a change at 48,000 files after 20,000 updates and 1.17 MB after 48,000; two parts take 0.90. HYP-2's page rests on the 20,000 *(run for this design)*. It is the second point of pull request 40's answer: count what is still owed.
-- **The same file again and again,** the best case, writes 0.033 MB at both sizes until something else changes.
+- **The same file again and again,** the best case, writes about 0.04 MB at both sizes until something else changes.
+
+**Held against the marks of [small writes](small-writes.md#what-a-search-pays), two parts miss two of them.**
+
+| Its mark | Two parts | Three parts |
+| --- | ---: | ---: |
+| One change under 1 MB, at 100,000 files | 13.8 MB at 73,773 files | 3.0 MB |
+| Under 10 bytes written for each byte changed | about 1,020 for a file of mean size; 326 at 100 MB | 221; 105 at 100 MB |
+| Its stop: less than ten times less writing | Passed: 171 times | Passed |
+
+Its marks were drawn for segments. By levels, eight meet the first (0.9 MB) and not the second.
+
+**Its trigger.** That page builds nothing before a real library shows one small change that writes over 50 MB and an owner who feels it. No real library has shown that ([VQ-28](../open-questions.md)). The maintainer asked for this design on 27 December without waiting for it. Whether building waits is his.
 
 ### What it was held against
 
@@ -335,9 +397,11 @@ The ladder has one root, so "a whole root" is the library. The small figure hold
 
 | Assumption | Value | If it is wrong |
 | --- | --- | --- |
-| Word lists cost more a file in a tiny part | 1.5 times. A guess: from 1 GB to 100 MB it is 1.05 *(measured size)* | At 3 times, two parts write 4.7 and 14.5 MB, not 3.8 and 11.9 |
-| A fold's trigger | √(2·N·k) files | Twice as late: about 14.6 MB at 1 GB, and half as many folds *(arithmetic)* |
+| **A small part's scratch** | As today's update writes it: 0.72 of its word lists again, at any size, whenever that part was there before *(code: the scratch is made if there is a generation before)*. A part that begins, or a new segment, writes none *(measured: way a's first batch wrote 247.3 MB for 247.0)* | **Without it two parts write 3.8 and 11.9 MB, three 1.2 and 2.5.** That is a writer which builds a small part in memory, and it is not today's update |
+| Word lists cost more a file in a tiny part | 1.5 times. A guess: from 1 GB to 100 MB it is 1.05 *(measured size)* | At 3 times, two parts write 6.0 and 18.3 MB, not 4.5 and 13.8 |
+| A fold's trigger | √(2·N·k) files | Twice as late: 5.9 and 18.4 MB on the mean, and half as many folds |
 | A part's fixed bytes; an entry in `MANIFEST`; a dead file | 1,024; 64; 6 | Kilobytes |
+| The saved table of an old generation (`manifest-N`, in [the store](store.md#2a-which-generations-stay-once-files-are-shared)) | Left out | About 1 to 2 KB an update. With the names still in `MANIFEST` it would be megabytes |
 | Every file has the mean size, and none changes twice between folds | — | Files that change often make it cheaper. **Large files that change often make it dearer** |
 | Eight as drawn: how long the stream runs | Each file twice, on average | Longer is dearer still |
 
@@ -348,8 +412,8 @@ The ladder has one root, so "a whole root" is the library. The small figure hold
 | One text changed | Written *(model)* |
 | --- | ---: |
 | Today | 25.3 MB (its page measured files of 24.4) |
-| Two parts, names still in `MANIFEST` | 9.8 MB |
-| **Two parts, names in the parts' states** | **0.38 MB** |
+| Two parts, names still in `MANIFEST` | 9.9 MB |
+| **Two parts, names in the parts' states** | **0.40 MB** |
 
 **There the names that wait are the cost,** as [the store](store.md#3-the-waiting-list-once) says. The small part helps the phone only together with that.
 
@@ -361,10 +425,10 @@ Smallest first. Gains are for one changed text, 100 MB / 1 GB, *(model)*.
 | --- | --- | --- | --- | --- |
 | **1. A question over two parts** | The engine opens two ordinary indexes and a list of dead files given in memory, and answers as one. Tests only; no door leads to it | Reads all, writes none | **None.** It shows whether answers stay equal and what a question pays | Nothing of the maintainer. It is [G1](../tasks/G1-several-segments-read.md) without its form |
 | **2. The form** | [B1's table](store.md#1-a-table-of-sections) with part numbers in use; the list of dead files; names that wait and are left out in the state; a root's labels in `MANIFEST`; the nine rules for old files. The writer still makes one part | `MANIFEST`, `state`, `documents`, both name files, the list | **None on the ladder.** On the phone 9.3 of 25.3 MB: `MANIFEST`'s copy of the names. A root's label: 0.002 MB | **A one-way form: VD-08, [VQ-400](../open-questions.md#questions-of-the-design)** |
-| **3. The writer makes a small part** | Update = today's update, run on the small part. Fold = today's update, run on the base. V1 to V5 before the rename | All seven, in the small part | **238.7 → 3.8, 2,355.9 → 11.9 MB** | [VQ-399](../open-questions.md#questions-of-the-design), [VQ-401](../open-questions.md#questions-of-the-design), [VQ-402](../open-questions.md#questions-of-the-design) |
+| **3. The writer makes a small part** | Update = today's update, run on the small part. Fold = today's merge, run on the base, **with passages carried from the small part**. V1 to V8 before the rename | All seven, in the small part | **238.7 → 4.5, 2,355.9 → 13.8 MB** | **New code: passages carried from a second earlier index** ([the fold](#the-fold-and-what-bounds-it)). [VQ-399](../open-questions.md#questions-of-the-design), [VQ-401](../open-questions.md#questions-of-the-design), [VQ-402](../open-questions.md#questions-of-the-design) |
 | **4. A path is found without reading the tables whole** | A sparse key every so many files in the table of files and the state | `source`, `state`, `documents`' table | Reading: 4.2 → 1.8, 30.1 → 5.7 MB *(arithmetic)*. **Writing: none** | A new form of these sections. Cheapest if it goes with step 2 |
 | **5. An open reads what is new** | A host's handle that goes to the next generation keeps the base it has checked | None | 184.6 and 1,830.4 MB less read at such an open *(measured size)*. **Writing: none** | A call, so a contract word. Not asked yet |
-| **6. A third part** | (d) | None new | 3.8 → 1.2, 11.9 → 2.5 MB | Nothing, if step 2 allows more than two. A question's cost from step 1 |
+| **6. A third part** | (d) | None new | 4.5 → 1.4, 13.8 → 3.0 MB | Nothing, if step 2 allows more than two. A question's cost from step 1 |
 | **7. Bases of a bounded size** | A fold touches one of several bases | None new | Not modelled here. [Pull request 40's answer](../reviews/2026-12-28-pull-request-40-answered.md#the-byte-model-made-again) has a model | A measured limit that failed |
 
 **Which is first, and why.** Step 1. It is the only one that can refute the whole, it is one-way for nobody, and it gives the figure that all later choices lack: what a question pays for a second part.
@@ -375,14 +439,18 @@ Smallest first. Gains are for one changed text, 100 MB / 1 GB, *(model)*.
 
 | Step | Proof, by what the test holds | Stop |
 | --- | --- | --- |
-| 1 | Any split of a set of files into two parts, with any files dead, answers as a fresh index: `content`, `both`, `filename`, `find`, `scan`, `list_files`, every set of labels, near and verb forms, `collapse`, two channels from an import. Roots whose names begin alike (`a`, `a-b`). A word that lives in dead files only. Short, rare questions **timed by themselves** | One unequal answer with no named exception. Or a **whole** question more than 15 % slower at 1 GB ([small writes](small-writes.md#what-a-search-pays)' own mark). Rare ones are reported apart: one took 0.05 ms at 1 GB *(measured)*, and a second look-up can double that and still be small |
+| 1 | Any split of a set of files into two parts, with any files dead, answers as a fresh index: `content`, `both`, `filename`, `find`, `scan`, `list_files`, every set of labels, near and verb forms, `collapse`, two channels from an import. Roots whose names begin alike (`a`, `a-b`). A word that lives in dead files only. Short, rare questions **timed by themselves** | One unequal answer with no named exception. Or a **whole** question more than 15 % slower at 1 GB. [Small writes](small-writes.md#what-a-search-pays) says "at most 15 % slower at 8 segments"; for two parts the same figure is a much weaker mark. Rare ones are reported apart: one took 0.05 ms at 1 GB *(measured)*, and a second look-up can double that and still be small |
 | 2 | A new library reads an old index with the same answers. An old library refuses the new form by name. Every answer that counts or names waiting, left-out and blank files is unchanged, for each set of labels. The retention model with the engine's own writer. The head read at an open does not grow with 80,000 names | An open slower than today on the phone's shape. A fault in retention |
-| 3 | **After every single change** of a random run, not after each hundred: answers equal a fresh index's, and the separate reader finds one live version a file. The [cases below](#the-seven-cases-as-rules). A kill at each step of an update, the first small part and a fold, with readers beside it. Bytes written and read **of untouched files** counted | Less than ten times less written at 1 GB ([small writes](small-writes.md#what-a-search-pays)' own stop). The phone's shape worse than after step 2 |
+| 3 | **After every single change** of a random run, not after each hundred: answers equal a fresh index's, and the separate reader finds one live version a file. The [cases below](#the-seven-cases-as-rules). A kill at each step of an update, the first small part and a fold, with readers beside it. Bytes written and read **of untouched files** counted | Less than ten times less written at 1 GB ([small writes](small-writes.md#what-a-search-pays)' own stop; its marks are missed, [as said](#what-the-figures-say)). The phone's shape worse than after step 2 |
 | 4 | Bytes read for one change are the same at 7,288 and 73,773 files, but for a few pages | The gain is not seen in time |
 | 5 | A damaged base is still refused by a fresh open. The handle that goes on never mixes two bases | — |
 | 6 | As 3, with three parts | Two parts are enough on a real library |
 
-**The test itself:** the oracle gets operations and not rows, shares no helper with the engine, and is first shown planted faults. Among them: a dead file left alive, one passage of it left alive, a fold that forgets the list, a count that keeps a dead file, a part's number that decides a tie.
+**The test itself:** the oracle gets operations and not rows, shares no helper with the engine, and is first shown planted faults. Among them: a dead file left alive, one passage of it left alive, a fold that forgets the list, a part's number that decides a tie, a word group's largest count taken inside each part, a dead record found first by its id.
+
+**For stored numbers, one planted fault each,** in a part with dead files: (1) the average length and number of passages from the head; (2) a word's stored frequency in a score; (3) the same in `topTerms`; (4) the way out for no labels and no mask; (5) `allowsEvery` for a request that names all roots; (6) `hidesNothing` left true; (7) the stored totals and list lengths of titles; (8) those of file names; (9) `terms` and postings from the heads; (10) a dead passage counted alone beside the groups.
+
+**For publication, one for each check V1 to V8,** the Test's four slips among them.
 
 **A gate on bytes names** where `MANIFEST` and the root lie, how many files an update takes, and where the changed files lie. It counts all bytes an update writes, not one section's. A load with files that change often is run twice: those files side by side, and spread. Whether a base is split by range or by stripe (step 7) is tried on such a load.
 
@@ -396,7 +464,7 @@ Smallest first. Gains are for one changed text, 100 MB / 1 GB, *(model)*.
 | **4. A rename onto an occupied path** | The file there is replaced, as today *(code)*. Two places die. **The report stays as today:** one `moved`, no `removed`. A rename of a missing file is refused (`move_source_unknown`) and changes nothing. A file added between two others moves neither | The same |
 | **5. The last witness revoked** | When the only file with a word loses its label, or its root gets one, the word is unknown to whoever may not see it: no near form, no count | A file's label: as a changed text. A root's: `MANIFEST` |
 | **6. A fold while readers hold the old manifest** | Their handle answers on, bit for bit. Every file their `MANIFEST` names stays until the prune, and by the mapping after it | The new base. The old one stays: 1,871.3 MB at 1 GB |
-| **7. Names left out, and what every open reads** | The four causes, waiting, left out, blank, roots, are answered and counted as today for each asker. The open reads counts and no names | The names once, in one part's state |
+| **7. Names left out, and what every open reads** | The four causes, waiting, left out, blank, roots, are answered and counted as today for each asker. The open reads counts and no names. Roots still grow what it reads | The names once, in one part's state |
 
 A file replaced twice between folds stands once, since the small part is written whole. Removed and added again: the old place stays dead.
 
@@ -429,9 +497,9 @@ A file replaced twice between folds stands once, since the small part is written
 | 1. One large and one small part first, units only when a limit fails | [A path of steps](#a-path-of-steps): 3 before 6 before 7 |
 | 2. Count the folds still owed | [The model](#the-model): spread, none owed; [what a short run hides](#what-the-figures-say) |
 | 4. Four times the units: half the writing, a quarter of the fold, four times the lookups | Left open, because units are step 7. Their model stands in that answer |
-| 5. A fold's limit in bytes, apart for each cost | [The fold](#the-fold-and-what-bounds-it), VQ-401. A limit of memory is left open, because only units give one |
+| 5. A fold's limit in bytes, apart for each cost | **Left open, because** no shape here but units bounds a fold. What one takes is told apart for each cost in [the fold](#the-fold-and-what-bounds-it); VQ-401 proposes a limit in files, and none in bytes |
 | 6. Range or stripe is tried on a gathered load | [The test itself](#what-proves-each-step-and-what-would-stop-it). Not decided |
-| 7. Counts, titles, names, word forms over two parts | [What else must hold](#what-else-must-hold), step 1 |
+| 7. Counts, titles, names, word forms over two parts | [What else must hold](#what-else-must-hold), [the stored numbers](#the-list-of-dead-files), step 1 |
 | 8. Short, rare questions timed by themselves | Step 1's proof |
 | **[Pull request 43](../reviews/2026-12-30-pull-request-43-answered.md#what-the-incremental-design-should-take-from-the-page-and-the-comment), 2.** A lasting number, or a record that stands alone, before any layout | [Three ways](#three-ways-for-a-record-to-find-its-file) |
 | 3. The five small files, the names above all | [Section by section](#section-by-section): every one has its small part |
@@ -445,30 +513,32 @@ A file replaced twice between folds stands once, since the small part is written
 | 10. Less writing does not shorten the reading; left-out names in `MANIFEST` | I6, I10, steps 2 and 4 |
 | **[Two later comments](../reviews/2026-12-31-two-later-comments-answered.md#what-s8-t56-should-take), 1.** Three ways, counting untouched records | [Three ways](#three-ways-for-a-record-to-find-its-file) |
 | 2. A part's identity | The same |
-| 3. Shared words, roots, labels; ties free of a part's number | The same; [what else must hold](#what-else-must-hold) |
+| 3. Shared words, roots, labels; ties free of a part's number | The same; [what else must hold](#what-else-must-hold), with the rules for what is no sum |
 | 4. The seven cases | [The seven cases](#the-seven-cases-as-rules) |
 | 5. Which fields of the state must agree | [The exceptions](#the-exceptions) |
-| 6. What every open reads | I10, [case 7](#the-seven-cases-as-rules). The checksum of the base at each open is step 5 |
+| 6. What every open reads | Waiting, left-out and blank files: [case 7](#the-seven-cases-as-rules). **Roots: left open, because** they stay in `MANIFEST` with their labels and counts, 114 bytes a root and 57 a pair of root and label set ([the store](store.md#what-it-costs-and-what-it-should-give)). The checksum of the base at each open is step 5 |
 | **[Pull request 44](../reviews/2026-12-31-pull-request-44-answered.md#what-s8-t56-should-take), 1.** The order key of each way of asking | [What else must hold](#what-else-must-hold) |
 | 2. A file in one part | The same |
-| 3. Hidden and dead left out before any offer; one live version | The same; [one live version](#one-live-version-of-each-file) |
+| 3. Hidden and dead left out before any offer; one live version | The same; [one live version](#one-live-version-of-each-file), V1 to V8 |
 | 4. Join, rank, fuse once; `collapse` | [What else must hold](#what-else-must-hold) |
 | 5. An import | The same |
-| **A later comment on pull request 44** (31 December 2026): one live version for each *file* and not each passage id, checked at publication | [One live version of each file](#one-live-version-of-each-file) |
+| **A later comment on pull request 44** (31 December 2026): one live version for each *file* and not each passage id, checked at publication | [One live version of each file](#one-live-version-of-each-file), V1 to V8. One slip has no check where a root keeps no text |
 | **[The inventory](../reviews/2026-12-27-two-comments-on-the-100-gb-plan-answered.md#the-largest-things-open), 1.** Work that follows the change | [The rules](#what-incremental-must-mean). Memory of an update and the folder command are left open, because neither is measured or modelled here |
 | 2. A fold with bounded memory | **Left open,** because no shape here gives it but step 7 |
 | 3. The state of files already read; marks of a bit a passage | A state for each part; [a list of files](#the-list-of-dead-files) |
-| 4. Titles, names, word forms, and a change of label | [What else must hold](#what-else-must-hold); a root's labels in `MANIFEST` |
+| 4. Titles, names, word forms, and a change of label | [What else must hold](#what-else-must-hold), [the stored numbers](#the-list-of-dead-files); a root's labels in `MANIFEST` |
 
 ## Not checked, and least certain
 
 - **What a question pays** for a second part and for counting past dead files. Nothing here is timed. It could turn the choice.
+- **Old passages in the right number, in a root that keeps no text.** No check at publication is named.
+- **That the list of stored numbers is whole.** One place missed gives a wrong score and no error.
+- **A fold for a root that keeps no text,** and what the report of an update says for `terms`: open.
 - **The word lists of a tiny part.** 1.5 is a guess.
 - **Real changes.** The model takes files of one size, each changed once. A large file edited all day is the dear case and is not in it.
 - **That labels can leave the records** without a leak was reasoned from `scope.zig` and `hidesNothing`. It touches rights and wants a reader of its own.
 - **Near spellings and verb forms over two parts** were read in outline, not line by line. A limit inside them that falls before the union would break the rule.
 - **Memory of an update** in (b): the tables over all files must go. How was not worked out.
-- **The 1,336 MiB** are for a batch of 3,778 files. A fold of 384 was not measured.
-- **The `move` between kinds of file** was read and not run.
+- **A fold's memory** was not measured. The figures given are batches' of 3,778 and 10,000 files.
 - Only the ladder's invented corpus was sized, with one root and files of one kind of size. [VQ-28](../open-questions.md) asks for a real library.
 - In `apply.zig` the path of an update was read whole; the rest of the engine was read where a sentence needed it.
