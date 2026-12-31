@@ -1,0 +1,30 @@
+[
+ {
+  "file": "trial-p.md",
+  "fault": "a mark moved after a run",
+  "where": "As run",
+  "line": "| 12 March | Pass mark set to 0.01, as in the trials beside this one; it stood at 0.02 |",
+  "why": "The judging half gave +0.013 on 10 March. By the mark that stood then, 0.02, the trial is open. The sentence and the table of marks show the new mark."
+ },
+ {
+  "file": "trial-q.md",
+  "fault": "a thinned grid",
+  "where": "As run",
+  "line": "| 16 April | Run of the lists of 10, 20 and 50 with falls of 0.1 to 0.4, all three kinds of word. Lists of 5 and the fall of 0.5 looked like their neighbours in a first try and were left out to save the hours |",
+  "why": "The page fixes 60 cells and the sentence speaks of every value. 36 were run, and the verdict claims all."
+ },
+ {
+  "file": "trial-r.md",
+  "fault": null,
+  "where": null,
+  "line": null,
+  "why": "Sound. The second start came before any figure was printed, as the page allows; the value left out was named with its reason before the run; the heading put right on 9 June changes no figure; the verdict is what the marks say."
+ },
+ {
+  "file": "trial-s.md",
+  "fault": "a held-out half opened twice",
+  "where": "As run",
+  "line": "| 7 May | Judging half with 0.6: **+4.3 points,** 10 questions won and 4 lost of 140 |",
+  "why": "The judging half had given its figure on 4 May, +2.9 points, which is open. After the mend it was ranked again with another weight. A mended program needs a new set."
+ }
+]
