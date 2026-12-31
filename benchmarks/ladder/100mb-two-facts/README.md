@@ -44,4 +44,5 @@ The rank of the lower-ranked place (**found** within the first k; no question ha
 - **The new questions are worded close to their lines,** and each name is found nowhere else. Facts said in other words are not in these kinds; `two_files` holds one such line in each question.
 - At 100 MB there are 39 lines of each wording about other names for each fact asked (20 for the water wheel). A larger corpus has more, and was not run.
 - A passage that holds a fact is counted, whatever a reader would make of it. No model read anything.
+- One seed was run, with no blind draw beside it and no load.
 - For the missing kind, nothing here says whether a reader could tell that the second fact is absent.
