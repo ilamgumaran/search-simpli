@@ -16,7 +16,9 @@ WAY is one of three:
 - `pieces`: the mean of the rows the model's table holds for the word's pieces,
   with nothing of the model's own arithmetic;
 - `inside`: the mean of the model's vectors of up to 8 windows, each the word with
-  up to 5 words on either side, from passages that hold it.
+  up to 5 words on either side, from passages that hold it. With a model that has
+  no layers (both of S8-T40's) a window's vector is only the sum of its words': the
+  word takes no sense from its neighbours, they are added to it.
 
 Then the nearest words by cosine: at most 5, none under 0.4, and of the word's own
 script unless `--any-script`. The table is `word<TAB>alternate<TAB>strength`, the
@@ -469,7 +471,9 @@ def parser() -> argparse.ArgumentParser:
         if name != "count":
             sub.add_argument("--model-files", type=Path, required=True)
         if name == "make":
-            sub.add_argument("--way", choices=WAYS, required=True)
+            sub.add_argument("--way", choices=WAYS, required=True,
+                             help="alone: the word by itself; pieces: the mean of its pieces' rows; inside: the mean "
+                                  "of its windows, which with a model without layers is only the sum of their words")
             sub.add_argument("--any-script", action="store_true")
             sub.add_argument("--package", action="store_true")
         else:

@@ -2,9 +2,12 @@
 
 The model is written here in the form of the real ones' files, with a handful of
 pieces, so nothing needs a model that was fetched. What needs the makers' package
-is skipped without it, saying so. Every word is invented or plain English."""
+is skipped without it, saying so. Every word is invented or plain English, or stands
+in the repository's own invented folder (`gen_text_search_corpus.py`): the two Tamil
+words are of its files paati/mira-kaditham.md and paati/pongal-samayal.md."""
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -70,12 +73,36 @@ class Tables(unittest.TestCase):
         self.assertEqual(plain, script.nearest(words, made, words, made, False))
 
     def test_at_most_five_ties_by_bytes_and_one_script(self):
-        words = ["b", "a", "c", "d", "e", "f", "g", "கல்"]
+        words = ["b", "a", "c", "d", "e", "f", "g", "மழை"]
         same = [{0: 1.0}] * len(words)
         table = script.nearest(words, same, words, same, False)
         self.assertEqual([o for o, _ in table["b"]], ["a", "c", "d", "e", "f"])
-        self.assertNotIn("கல்", table)
-        self.assertIn("கல்", script.nearest(words, same, words, same, True))
+        self.assertNotIn("மழை", table)
+        self.assertIn("மழை", script.nearest(words, same, words, same, True))
+
+    def test_the_settings_are_the_pages(self):
+        """The page docs/vision/research-track/alternates-as-a-table.md gives these values."""
+        self.assertEqual((script.MOST, script.FLOOR, script.WORDS, script.WINDOWS, script.SIDE, script.PRODUCT_CHARS,
+                          script.NEW_WORDS, script.TOPS), (5, 0.4, 10_000, 8, 5, 1_500, 100, (5, 30)))
+        self.assertEqual(script.FLOORS, (0.4, 0.5, 0.6, 0.7, 0.8, 0.9))
+
+    def both_paths(self, asked, vectors):
+        """The nearest words of `asked`, without scipy and, where it is there, with it."""
+        words = list(vectors)
+        for name, hidden in (("plain", {"scipy.sparse": None, "scipy": None}), ("as it is", {})):
+            with self.subTest(name), mock.patch.dict(sys.modules, hidden):
+                yield script.nearest([asked], [vectors[asked]], words, list(vectors.values()), False).get(asked)
+
+    def test_the_strongest_come_first_and_the_cut_keeps_them(self):
+        vectors = {"word": {0: 1.0}, **{f"near{c}": {0: 0.41 + 0.05 * n} for n, c in enumerate("abcdefg")}}
+        for held in self.both_paths("word", vectors):        # the stronger, the later by bytes
+            self.assertEqual(held, [("nearg", 0.71), ("nearf", 0.66), ("neare", 0.61), ("neard", 0.56),
+                                    ("nearc", 0.51)])
+
+    def test_the_floor_is_at_least(self):
+        vectors = {"word": {0: 1.0}, "at": {0: 0.4}, "under": {0: 0.3999}, "over": {0: 0.4001}}
+        for held in self.both_paths("word", vectors):
+            self.assertEqual(held, [("over", 0.4001), ("at", 0.4)])
 
     def test_windows_are_the_words_own_passages(self):
         tokens = [["a"] * 9 + ["w"] + ["b"] * 9] + [["w", str(n)] for n in range(20)]
@@ -102,8 +129,8 @@ class Tables(unittest.TestCase):
     def test_kinds_by_rule(self):
         for word, other, kind in (("boat", "boats", "engine form"), ("repair", "repairing", "engine form"),
                                   ("garden", "gardener", "same beginning"), ("colour", "dolour", "near spelling"),
-                                  ("boat", "ship", "none of these"), ("டிக்கட்", "ticket", "other script, same sounds"),
-                                  ("மரம்", "tree", "other script")):
+                                  ("boat", "ship", "none of these"), ("மீரா", "mira", "other script, same sounds"),
+                                  ("மழை", "rain", "other script")):
             self.assertEqual(script.kind_of(word, other), kind, (word, other))
             self.assertEqual(script.kind_of(other, word), kind, (other, word))
 
@@ -121,6 +148,22 @@ class Tables(unittest.TestCase):
         self.assertEqual(got["pairs_at_least"]["0.6"], 2)
         self.assertEqual(sum(got["kinds"].values()), 3)
         self.assertEqual(got["bytes"], len(script.table_text(table).encode("utf-8")))
+
+    def test_the_first_five_are_five(self):
+        tokens = [["word", "ca", "cb", "cc", "cd", "ce", "cf"]] * 2       # six companions, ties by bytes
+        post = script.vocabulary(tokens)
+        for other, first in (("cd", 1), ("ce", 1), ("cf", 0)):
+            got = script.counts_of({"word": [(other, 0.9)]}, post, tokens, [])
+            self.assertEqual(got["texts_alone"], {"first 5": first, "first 30": 1, "at all": 1}, other)
+
+    def test_a_sample_is_drawn_by_digest(self):
+        pairs = [(f"word{a}", f"other{b}") for a in "abcd" for b in "abc"]
+        table = {}
+        for word, other in pairs:
+            table.setdefault(word, []).append((other, 0.5))
+        by_digest = sorted(pairs, key=lambda p: hashlib.sha256(f"{p[0]}\t{p[1]}".encode("utf-8")).digest())
+        self.assertNotEqual(by_digest[:4], sorted(pairs)[:4])
+        self.assertEqual(script.sampled(table, 4), by_digest[:4])
 
     def test_a_piece_in_common_is_counted(self):
         table = {"zorva": [("boatva", 0.7), ("boat", 0.6)], "ferry": [("boat", 0.9)]}
