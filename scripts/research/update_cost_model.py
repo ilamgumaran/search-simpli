@@ -21,11 +21,11 @@ A part is a small index with all seven sections of its own. A file that is
 replaced or removed in an older part is named in that part's list of marks.
 
 What is counted: bytes handed to the system for new files (with the scratch
-that today's merge writes), and bytes read of files the index already has, each
+that today's merge writes, in a small part too), and bytes read of files the index already has, each
 byte once. What is left out: time, memory, the file system's own pages and
 journal, the unevenness of files (every file has the mean size), files changed
 twice between two folds (each change is another file, which is the dear case),
-and old generations kept on the disk.
+and old generations kept on the disk with their saved manifests.
 """
 
 from __future__ import annotations
@@ -96,6 +96,11 @@ SCRATCH_OF_LEXICAL = (WRITTEN_BATCH_8 - ONE_GB.total) / ONE_GB.sections["lexical
 # A small part's words are shared by fewer files, so a file's word lists cost more there.
 # From 1 GB to 100 MB they grow by 5 % a file (file sizes). 1.5 is a guess for a tiny part.
 PART_LEXICAL = 1.5
+# Today's update makes that scratch whenever there is a generation before, at any size, and a
+# first build makes none (way a, batch 1: 247.3 MB written for 247.0). So a small part that is
+# written again pays the same share of its word lists; one that begins, or a new segment, does not.
+# 0 is a writer that builds a small part in memory, which is not today's update.
+PART_SCRATCH = 1.0
 # Headers and tables of a part's seven files.
 PART_FIXED = 1_024
 # MANIFEST names each file of a part: 64 bytes in the table of docs/vision/design/store.md.
@@ -157,6 +162,18 @@ def file_in_part(stage):
 
 def part(stage, files):
     return PART_FIXED + files * file_in_part(stage) if files else 0
+
+
+def part_scratch(stage, files, before):
+    """The merge's scratch for a small part of `files` files, `before` of them in it already."""
+    if before <= 0:
+        return 0
+    return PART_SCRATCH * SCRATCH_OF_LEXICAL * files * PART_LEXICAL * stage.sections["lexical"] / stage.files
+
+
+def mean_scratch(stage, step, n):
+    """The same, the mean over the n updates that fill a part, `step` files each. The first has none before it."""
+    return sum(part_scratch(stage, step * i, step * (i - 1)) for i in range(1, n + 1)) / n
 
 
 def marks(files):
@@ -228,10 +245,11 @@ def levels(stage, kind, parts, list_moved=True):
     mark_bytes = marks(mean_after(marked, cycle)) if marked else 0
     own, smaller_folds = head + mark_bytes, 0
     if new:
-        own += part(stage, small)
+        own += part(stage, small) + mean_scratch(stage, changed, n)
         for level in range(1, parts - 1):
             step = n ** level
-            smaller_folds += fold_spread(part(stage, mean_after(changed * step, n)) + head + mark_bytes, step)
+            middle = part(stage, mean_after(changed * step, n)) + mean_scratch(stage, changed * step, n)
+            smaller_folds += fold_spread(middle + head + mark_bytes, step)
     fold = whole(stage) + manifest(stage, 1, list_moved)
     read = (head - stage.pointer + (marks(max(0, mean_after(marked, cycle) - marked)) if marked else 0) + looked_up(stage)
             + text_read(stage, kind))
@@ -247,6 +265,16 @@ def levels(stage, kind, parts, list_moved=True):
 def two(stage, kind, list_moved=True):
     """Shape (b). A base, and one small part written whole at each update."""
     return levels(stage, kind, 2, list_moved)
+
+
+def twice_the_limit(stage, kind):
+    """Shape (b) with a fold only after twice as many updates: the mean written for one update."""
+    new, marked = KINDS[kind]
+    changed = places(kind)
+    n = 2 * fold_updates(stage, changed)
+    small = part(stage, mean_after(changed, n)) + mean_scratch(stage, changed, n) if new else 0
+    marked_bytes = marks(mean_after(marked, n)) if marked else 0
+    return manifest(stage, 2) + small + marked_bytes + fold_spread(whole(stage) + manifest(stage, 1), n)
 
 
 def three(stage, kind, list_moved=True):
@@ -324,7 +352,10 @@ _runs = {}
 
 
 def eight_drawn(stage, kind, list_moved=True):
-    """Shape (c), merged by the rules as drawn. The merges are those of a stream of changed texts, for every kind."""
+    """Shape (c), merged by the rules as drawn. The merges are those of a stream of changed texts, for every kind.
+
+    "As drawn" is one reading. The page's rule for which segments to merge does not fix how many;
+    four is the reading of delta_model.py."""
     new, marked = KINDS[kind]
     changed = places(kind)
     key = (stage.files, changed)
@@ -350,7 +381,7 @@ def label_change(stage, label_in_manifest):
 
 def same_file_again(stage):
     """Shape (b) when one file changes over and over: the part never holds more than it."""
-    return manifest(stage, 2) + part(stage, 1) + marks(1)
+    return manifest(stage, 2) + part(stage, 1) + part_scratch(stage, 1, 1) + marks(1)
 
 
 def untouched_records(stage, kind):
@@ -410,16 +441,25 @@ def main():
         n = fold_updates(stage, 1)
         c = two(stage, changed)
         print(f"{stage.name}: first update after a fold {show(manifest(stage, 2) + part(stage, 1) + marks(1))}, "
-              f"last before one {show(manifest(stage, 2) + part(stage, n) + marks(n))}, "
+              f"last before one {show(manifest(stage, 2) + part(stage, n) + part_scratch(stage, n, n - 1) + marks(n))}, "
               f"the same file again and again {show(same_file_again(stage))}; "
               f"names that wait left in MANIFEST: {show(two(stage, changed, list_moved=False).written)} against {show(c.written)}")
-    global PART_LEXICAL
+    global PART_LEXICAL, PART_SCRATCH
     kept = PART_LEXICAL
     for factor in (1.0, 1.5, 2.0, 3.0):
         PART_LEXICAL = factor
         print(f"word lists of a small part cost {factor} times as much a file: "
               + ", ".join(f"{s.name} {show(two(s, changed).written)}" for s in STAGES))
     PART_LEXICAL = kept
+    PART_SCRATCH = 0
+    print("a small part built in memory, no scratch: " + "; ".join(
+        f"{s.name} two parts {show(two(s, changed).written)}, three {show(three(s, changed).written)}, "
+        f"100 at once in two {show(two(s, '100 files changed at once').written)}" for s in STAGES))
+    PART_SCRATCH = 1.0
+    print("bytes written for each byte of a mean file's text: " + "; ".join(
+        f"{s.name} two parts {two(s, changed).written * s.files / s.text:,.0f}, three {three(s, changed).written * s.files / s.text:,.0f}"
+        for s in STAGES[:2]))
+    print("two parts, folds at twice the limit: " + ", ".join(f"{s.name} {show(twice_the_limit(s, changed))}" for s in STAGES))
     print("\n## The state's records of untouched files that change (place in the whole index, alone, place in a part)\n")
     for kind in KINDS:
         print(f"{kind}: " + "; ".join(f"{s.name} {untouched_records(s, kind)}" for s in STAGES[:2]))
