@@ -52,6 +52,15 @@ fn indexRoots(a: std.mem.Allocator, out: std.Io.Dir) !void {
     }
 }
 
+/// One `add` of `text` as `shore/<path>`, published as the next generation.
+fn applyText(a: std.mem.Allocator, out: std.Io.Dir, path: []const u8, text: []const u8) !void {
+    const request = try std.fmt.allocPrint(a, "{{\"roots\":[{{\"root_id\":\"shore\",\"kind\":\"host\"}}],\"changes\":[{{\"op\":\"add\",\"root_id\":\"shore\",\"path\":\"{s}\",\"content_base64\":\"{s}\"}}]}}", .{ path, try b64(a, text) });
+    switch (try apply.applyChanges(a, io, out, request, .{})) {
+        .ok => {},
+        .failed => return error.TestUnexpectedResult,
+    }
+}
+
 fn scanJson(a: std.mem.Allocator, service: service_module.Service, request: []const u8, caller: ops.Caller) !std.json.Value {
     const params = (try ops.parseObject(a, request)).ok;
     return switch (try ops.scan(a, service, params, caller)) {
@@ -132,6 +141,74 @@ test "S6-T24 scan over roots: root then path order, hidden files never appear no
             .ok => return error.TestUnexpectedResult,
             .failed => |failure| try testing.expectEqualStrings(case[1], failure.message),
         }
+    }
+}
+
+test "S6-T92: a scan hit cut at the text limit is read back whole through read_span, in the same generation" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    // The word stands past byte 512 of line 2.
+    const long_line = "tide " ** 200 ++ "lanternfish by the wharf, café and ∆ chart\n";
+    const file = "first line\n" ++ long_line ++ "last line\n";
+    try applyText(a, tmp.dir, "other.txt", "nothing here\n");
+    try applyText(a, tmp.dir, "log.txt", file);
+    const opened = try snapshot_open.openScoped(a, io, tmp.dir);
+    const service = service_module.Service{ .engine = opened.engine, .folder = opened.folder };
+
+    const scanned = try scanJson(a, service, "{\"pattern\":\"lanternfish\"}", .{});
+    try testing.expectEqualStrings("shore/log.txt:2 ", try hitKeys(a, scanned));
+    const hit = scanned.object.get("hits").?.array.items[0].object;
+    try testing.expect(hit.get("text_truncated").?.bool);
+    try testing.expectEqualStrings(long_line[0..512], hit.get("text").?.string);
+    try testing.expectEqual(@as(usize, 0), hit.get("match_offsets").?.array.items.len);
+
+    const request = try std.fmt.allocPrint(a, "{{\"root_id\":\"{s}\",\"path\":\"{s}\",\"start_line\":{d},\"end_line\":{d}}}", .{
+        hit.get("root_id").?.string, hit.get("path").?.string, hit.get("line").?.integer, hit.get("line").?.integer,
+    });
+    const span = switch (try ops.readSpan(a, service, (try ops.parseObject(a, request)).ok, .{})) {
+        .ok => |text| try std.json.parseFromSliceLeaky(std.json.Value, a, text, .{}),
+        .failed => return error.TestUnexpectedResult,
+    };
+    // The whole line with its terminator, the file's own bytes, under their SHA-256.
+    try testing.expectEqualStrings(long_line, span.object.get("text").?.string);
+    try testing.expect(span.object.get("byte_exact").?.bool);
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(long_line, &digest, .{});
+    try testing.expectEqualStrings(&std.fmt.bytesToHex(digest, .lower), span.object.get("sha256").?.string);
+    try testing.expectEqual(@as(i64, 2), scanned.object.get("generation").?.integer);
+    try testing.expectEqual(@as(i64, 2), span.object.get("generation").?.integer);
+}
+
+test "S6-T92: a scan hit on a line over read_span's byte limit: read_span refuses with capacity and returns no part of it" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const limit = 256 * 1024;
+    const tail = " lanternfish\n";
+    const long_line = try a.alloc(u8, limit + tail.len);
+    @memset(long_line[0..limit], 'x');
+    @memcpy(long_line[limit..], tail);
+    try applyText(a, tmp.dir, "log.txt", try std.mem.concat(a, u8, &.{ "first line\n", long_line, "last line\n" }));
+    const opened = try snapshot_open.openScoped(a, io, tmp.dir);
+    const service = service_module.Service{ .engine = opened.engine, .folder = opened.folder };
+
+    const scanned = try scanJson(a, service, "{\"pattern\":\"lanternfish\"}", .{});
+    try testing.expectEqualStrings("shore/log.txt:2 ", try hitKeys(a, scanned));
+    try testing.expect(scanned.object.get("hits").?.array.items[0].object.get("text_truncated").?.bool);
+
+    const params = (try ops.parseObject(a, "{\"root_id\":\"shore\",\"path\":\"log.txt\",\"start_line\":2,\"end_line\":2}")).ok;
+    switch (try ops.readSpan(a, service, params, .{})) {
+        .ok => return error.TestUnexpectedResult,
+        .failed => |failure| {
+            try testing.expectEqual(ops.Code.capacity, failure.code);
+            const message = try std.fmt.allocPrint(a, "span of 1 lines and {d} bytes is over the 400-line or {d}-byte limit", .{ long_line.len, limit });
+            try testing.expectEqualStrings(message, failure.message);
+        },
     }
 }
 

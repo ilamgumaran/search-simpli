@@ -8,6 +8,7 @@ const incremental_state = @import("core").incremental_state;
 const indexer = @import("core").indexer;
 const lexical_build = @import("core").lexical_build;
 const manifest = @import("core").manifest;
+const ops = @import("operations").ops;
 const publication = @import("core").publication;
 const report = @import("operations").report;
 const rpc = @import("interfaces").rpc;
@@ -498,6 +499,88 @@ test "S3-T3: add, change, move, pending, add, remove and remove_root, one call e
     try std.testing.expectEqual(@as(u64, 7), gone.generation);
     const unknown = try f.applyFail("{\"changes\":[{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"x.md\"}]}", .{});
     try std.testing.expect(std.mem.indexOf(u8, unknown.message, "undeclared root") != null);
+}
+
+test "S6-T92: today a move onto an occupied path replaces the file there and the report counts one moved and no removed" {
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    const roots = "[{\"root_id\":\"home\",\"kind\":\"host\"}]";
+    const moving = "# Draft\n\nThe kestrel count for the orchard.\n";
+    const replaced = "# Plan\n\nThe quincunx layout for the beds.\n";
+    _ = try f.applyOk(try joinChanges(a, roots, &.{
+        try add(a, "home", "draft.md", moving, ""),
+        try add(a, "home", "plan.md", replaced, ""),
+        try add(a, "home", "other.md", "# Other\n\nA ledger of seed packets.\n", ""),
+    }), .{});
+    // Before the move the word is found, and the chunk that holds it can be read.
+    var replaced_id: []const u8 = "";
+    {
+        const scoped = try f.opened();
+        try std.testing.expectEqual(@as(usize, 1), (try searchPaths(scoped, a, "quincunx", .{})).len);
+        for (scoped.service.engine.documents) |document| {
+            if (std.mem.eql(u8, document.path, "home/plan.md")) replaced_id = try a.dupe(u8, document.id);
+        }
+        try std.testing.expect((try scoped.readChunk(a, replaced_id, null, .{})) != null);
+    }
+
+    const report_of_move = try f.applyOk("{\"changes\":[{\"op\":\"move\",\"root_id\":\"home\",\"path\":\"plan.md\",\"moved_from\":\"draft.md\"}]}", .{});
+    try std.testing.expectEqual(@as(usize, 1), report_of_move.moved);
+    try std.testing.expectEqual(@as(usize, 0), report_of_move.removed);
+    try std.testing.expectEqual(@as(usize, 0), report_of_move.added);
+    try std.testing.expectEqual(@as(usize, 0), report_of_move.changed);
+    try std.testing.expectEqual(@as(usize, 1), report_of_move.unchanged);
+    try std.testing.expectEqual(@as(usize, 0), report_of_move.rejected.len);
+    try std.testing.expectEqual(@as(usize, 0), report_of_move.conflicts.len);
+    try std.testing.expectEqual(@as(usize, 2), report_of_move.documents);
+
+    const scoped = try f.opened();
+    // Nothing of the replaced file answers.
+    try std.testing.expectEqual(@as(usize, 0), (try searchPaths(scoped, a, "quincunx", .{})).len);
+    switch (try scoped.find(a, .{ .query = "quincunx" }, .{})) {
+        .ok => |answer| try std.testing.expectEqual(@as(usize, 0), answer.hits.len),
+        .failed => return error.TestUnexpectedResult,
+    }
+    try std.testing.expect((try scoped.readChunk(a, replaced_id, null, .{})) == null);
+    const service = scoped.service;
+    for ([_][]const u8{ "quincunx", "kestrel" }, [_]usize{ 0, 1 }) |word, wanted| {
+        const request = try std.fmt.allocPrint(a, "{{\"pattern\":\"{s}\"}}", .{word});
+        const text = switch (try ops.scan(a, service, (try ops.parseObject(a, request)).ok, .{})) {
+            .ok => |text| text,
+            .failed => return error.TestUnexpectedResult,
+        };
+        const value = try std.json.parseFromSliceLeaky(std.json.Value, a, text, .{});
+        const hits = value.object.get("hits").?.array.items;
+        try std.testing.expectEqual(wanted, hits.len);
+        if (wanted == 1) try std.testing.expectEqualStrings("plan.md", hits[0].object.get("path").?.string);
+    }
+
+    // The moved file answers under the new path, with its passages; the old path is gone.
+    const found = try searchPaths(scoped, a, "kestrel", .{});
+    try std.testing.expectEqual(@as(usize, 1), found.len);
+    try std.testing.expectEqualStrings("home/plan.md", found[0]);
+    var moved_chunks: usize = 0;
+    for (scoped.service.engine.documents) |document| {
+        try std.testing.expect(!std.mem.eql(u8, document.path, "home/draft.md"));
+        if (!std.mem.eql(u8, document.path, "home/plan.md")) continue;
+        moved_chunks += 1;
+        try std.testing.expect(std.mem.indexOf(u8, document.text, "kestrel") != null);
+        try std.testing.expect(std.mem.indexOf(u8, document.text, "quincunx") == null);
+        try std.testing.expect((try scoped.readChunk(a, document.id, null, .{})) != null);
+    }
+    try std.testing.expectEqual(@as(usize, 1), moved_chunks);
+    const files = try scoped.listFiles(a, .{}, null, null);
+    try std.testing.expectEqual(@as(usize, 2), files.len);
+    try std.testing.expectEqualStrings("other.md", files[0].path);
+    try std.testing.expectEqualStrings("plan.md", files[1].path);
+    switch (try scoped.readSpan(a, .{}, "home", "plan.md", 1, 3, 0)) {
+        .ok => |span| try std.testing.expectEqualStrings(moving, span.text),
+        .failed => return error.TestUnexpectedResult,
+    }
+    switch (try scoped.readSpan(a, .{}, "home", "draft.md", 1, 1, 0)) {
+        .ok => return error.TestUnexpectedResult,
+        .failed => |failure| try std.testing.expectEqual(source.Code.not_found, failure.code),
+    }
 }
 
 test "S3-T3: a content hash mismatch rejects that change; the rest is published" {
