@@ -202,3 +202,5 @@ Written down to be held against the result. The gain is above 0 and smaller than
 | **Passed** | A proposal may be written, with its own questions to the maintainer: which words, which languages, an option or not, what the answer says. **Nothing is built by this result** |
 | **Refuted** | The small words keep their weight. Item 7 of [the plan of 22 November](../../plans/2026-11-22-text-search-implementation-spec.md) loses its ground |
 | **Open** | The same as today, and the figures say how large a set would be needed |
+
+*30 December 2026:* Points the page leaves open were fixed before any question of the set was read: S8-T51, ruling 10.
