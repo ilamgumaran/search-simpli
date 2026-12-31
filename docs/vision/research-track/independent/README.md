@@ -49,3 +49,7 @@ The maintainer prioritized true incremental index updates before optimizing the 
 ### Follow-up: relation-aware evidence routing (28 December)
 
 [Three small experiments on declared assertions, relation-aware candidate routing, and distinct-value witnesses](2026-12-28-relation-aware-evidence-routing.md). A narrow typed schema route wins in the constructed structured cases; wider joint retrieval beats selective lexical retries on the less hostile profiles; grouping must respect scope, freshness and witness identity. No general semantic result, engine change or format decision. HYP-10 with its newly selected 4B reader and true incremental updates remain prior gates. The implementing agent should review the proposed host-only design when work resumes Wednesday night.
+
+### 31 December: exact ranking without global renumbering
+
+[Bounded segment ranking](2026-12-31-segment-rank-without-renumbering.md) follows S8-T63. A global locator heap and union of eligible local prefixes agree with an independent sort in 32 invented cells. Physical segment tie order and cap-before-filter negative controls fail. Preserve logical rebuild order, exact scoped scores, global channel ranks and one fusion; test actual Zig/build/import order and resource costs in S8-T56. No format decision or measured engine speedup.
