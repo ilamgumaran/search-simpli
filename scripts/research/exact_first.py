@@ -7,6 +7,7 @@
     exact_first.py look  --set NAME --sieved DIR --work DIR --tables DIR
                          [--sources a,b,c,d] [--processes N] --out FILE
     exact_first.py sum   --looks FILE [FILE ...] --out FILE
+    exact_first.py room  --set NAME --sieved DIR --work DIR
 
 The page docs/vision/research-track/hyp-12-alternates-below-exact.md is the
 specification: the rules R1, R2 and R3, the sources a to d, the measures and the
@@ -21,7 +22,8 @@ holds one other question. There is no way to ask for another part.
 writes the tables of the sources a, b and c for the words of the sieved questions
 (the rows a table of the whole dictionary would hold for them), taught by the
 passages alone. `look` works every setting on every question and writes figures
-only. `sum` gives means, intervals and marks.
+only. `sum` gives means, intervals and marks. `room`, written after the first
+figures, says what R1 and R2 would give with a source that is never wrong.
 
 A table of alternates is `<set>-<source>.tsv` in the tables' folder: UTF-8, one line
 each of word, tab, alternate, tab, strength (0 to 1). Any source so named can be
@@ -508,6 +510,33 @@ def look(model, questions: list, tables: dict, sources, processes: int = 1) -> l
         _SHARED.clear()
 
 
+def room(model, questions: list) -> dict:
+    """What R1 and R2 give with a source that is never wrong: its new passages are
+    the right ones that E lacks, and no other. No source can do better under them."""
+    marks = base.judge_rows(model)
+    names = {k: [r for r in rules(k) if r["rule"] != "R3"] for k in KS}
+    gains: dict = {k: [[] for _ in names[k]] for k in KS}
+    lacking = right = questions_lacking = 0
+    for question in questions:
+        question.mark(marks)
+        worth = question.worth
+        if not worth:
+            continue
+        today = model.today(question.text)
+        lists = Lists(today.order, today.scores, model.ids, {at: 1.0 for at in worth if at not in today.pos})
+        right += len(worth)
+        lacking += len(lists.extra)
+        questions_lacking += bool(lists.extra)
+        for k in KS:
+            before = figures(today.order[:k], [], {}, worth, set(), k)[0]
+            for n, rule in enumerate(names[k]):
+                gains[k][n].append(figures(page_of(lists, k, rule), [], {}, worth, set(), k)[0] - before)
+    return {"right_passages": right, "not_in_E": lacking, "questions_with_one_not_in_E": questions_lacking,
+            "recall": {str(k): {"R1" if "m" not in rule else f"R2 m {rule['m']}":
+                                [math.fsum(held) / len(held), sum(1 for v in held if v > 0), sum(1 for v in held if v < 0)]
+                                for rule, held in zip(names[k], gains[k])} for k in KS}}
+
+
 # ---------------------------------------------------------------- the sum
 
 def moved(rows: list[tuple[dict, list]]) -> dict:
@@ -643,7 +672,7 @@ def print_sum(value: dict) -> None:
 def parser() -> argparse.ArgumentParser:
     top = base.public.Parser(description="HYP-12: alternates below exact matches.", allow_abbrev=False)
     subs = top.add_subparsers(dest="command", required=True)
-    for command in ("sieve", "index", "learn", "look", "sum"):
+    for command in ("sieve", "index", "learn", "look", "sum", "room"):
         sub = subs.add_parser(command, allow_abbrev=False)
         if command in ("learn", "look", "sum"):
             sub.add_argument("--processes", type=int, default=1)
@@ -688,6 +717,9 @@ def run_command(args) -> None:
     else:
         _files, questions = questions_of(args.one, args.sieved)
         _index, model = base.load_model(args.work, args.one)
+        if args.command == "room":
+            print(args.one, json.dumps(room(model, questions), sort_keys=True))
+            return
         if args.command == "learn":
             words = sorted({w for q in questions for w in base.core.tokenize(q.text) if not base.has_digit(w)})
             args.tables.mkdir(parents=True, exist_ok=True)

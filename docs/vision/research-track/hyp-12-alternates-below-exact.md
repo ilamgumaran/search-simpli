@@ -148,3 +148,134 @@ For each setting against E alone, by set and as the mean over the sets, each set
 ### What the author expects
 
 Written down to be held against the result. R1 and R3 with the ceiling do next to nothing on text and commerce, because E fills the page: a question there has common words, and E is long. R2 loses more right passages at 10 than it brings, and about breaks even at 50. R3 without the ceiling is best in recall for (c) on Tamil. (a) and (b) bring almost nothing right. No setting passes the marks at 10; (c) may at 50.
+
+## The first look
+
+*31 December 2026, program `scripts/research/exact_first.py`, 341 questions, 336 with an answer. Everything below this line was written after the figures.*
+
+**No setting is worth a judging run by the marks above: 0 of 120 at 10, and 0 of 120 at 50.** No setting's interval for recall lies above 0. At 10, 26 lie wholly below 0, and at 50, 12.
+
+**The checks hold.** Today's nDCG at 10 is 0.6114, 0.6728 and 0.6000, and HYP-8's RM3 gains +0.0046, both as in S8-T36. The two small looks gave the same bytes twice.
+
+**How long E is decides much:**
+
+| Set | Passages in E, middle question | Questions with fewer than 10, 50 | With none | Today's recall at 10, 50 |
+| --- | --- | --- | --- | --- |
+| Text search | 230 of 454 | 13, 16 | 4 | 0.7108, 0.8465 |
+| Commerce | 8,298 of 42,994 | 0, 3 | 0 | 0.0625, 0.2564 |
+| Tamil | 63 of 253 | 4, 49 | 0 | 0.7207, 0.8198 |
+
+### Page of 10, against E alone
+
+Each line shows the **best of its settings by recall, picked after seeing them,** so it flatters. *Lowest* is the same source and rule at its worst setting. Sets stand in the order text / commerce / Tamil. "Questions" and "passages" give *enters, leaves*.
+
+| Rule | Source | Setting | Recall (interval) | Lowest | By set | nDCG at 10 (interval) | Questions | Passages | Questions where E is short |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R1 | a | all three | 0 | 0 | 0 / 0 / 0 | 0 | 0, 0 | 0, 0 | 0, 0 |
+| R1 | b | all three | 0 | 0 | 0 / 0 / 0 | 0 | 0, 0 | 0, 0 | 0, 0 |
+| R1 | c | all three | 0 | 0 | 0 / 0 / 0 | 0 | 0, 0 | 0, 0 | 0, 0 |
+| R1 | d | L 1 | +0.0035 (0 to +0.0142) | +0.0035 | +0.0106 / 0 / 0 | +0.0023 (0 to +0.0092) | 1, 0 | 2, 0 | 1, 0 |
+| R2 | a | L 1, m 1 | −0.0073 (−0.0180 to −0.0013) | −0.0456 | −0.0080 / −0.0048 / −0.0090 | −0.0123 (−0.0162 to −0.0091) | 1, 85 | 1, 85 | 0, 0 |
+| R2 | b | L 1, m 1 | −0.0030 (−0.0085 to −0.0009) | −0.0271 | −0.0053 / −0.0038 / 0 | −0.0088 (−0.0115 to −0.0064) | 0, 66 | 0, 66 | 0, 0 |
+| R2 | c | L 3, m 1 | +0.0016 (−0.0133 to +0.0184) | −0.0495 | −0.0080 / −0.0053 / +0.0180 | −0.0105 (−0.0156 to −0.0052) | 4, 90 | 4, 90 | 0, 0 |
+| R2 | d | L 3, m 1 | 0.0000 (−0.0141 to +0.0166) | −0.0473 | +0.0048 / −0.0048 / 0 | −0.0095 (−0.0155 to −0.0006) | 7, 91 | 8, 91 | 1, 0 |
+| R3, ceiling | a | L 3, w 0.5 | +0.0030 (−0.0178 to +0.0251) | −0.0051 | 0 / +0.0001 / +0.0090 | +0.0022 (−0.0081 to +0.0141) | 25, 27 | 72, 71 | 0, 0 |
+| R3, ceiling | b | L 1, w 0.3 | −0.0047 (−0.0155 to +0.0001) | −0.0101 | −0.0053 / +0.0002 / −0.0090 | −0.0032 (−0.0085 to +0.0006) | 6, 6 | 8, 7 | 0, 0 |
+| R3, ceiling | c | L 3, w 0.3 | +0.0109 (−0.0023 to +0.0289) | +0.0031 | +0.0053 / +0.0003 / +0.0270 | +0.0068 (−0.0046 to +0.0185) | 18, 18 | 54, 44 | 0, 0 |
+| R3, ceiling | d | L 5, w 0.1 | +0.0040 (−0.0001 to +0.0149) | −0.0165 | +0.0106 / +0.0012 / 0 | +0.0019 (−0.0084 to +0.0126) | 75, 69 | 128, 112 | 1, 0 |
+| R3, no ceiling | a | L 3, w 0.5 | +0.0030 (−0.0178 to +0.0251) | −0.0052 | 0 / +0.0001 / +0.0090 | +0.0022 (−0.0081 to +0.0141) | 25, 27 | 72, 71 | 0, 0 |
+| R3, no ceiling | b | L 1, w 0.3 | −0.0047 (−0.0155 to +0.0001) | −0.0101 | −0.0053 / +0.0002 / −0.0090 | −0.0032 (−0.0085 to +0.0006) | 6, 6 | 8, 7 | 0, 0 |
+| R3, no ceiling | c | L 3, w 0.3 | +0.0109 (−0.0023 to +0.0289) | +0.0031 | +0.0053 / +0.0003 / +0.0270 | +0.0068 (−0.0046 to +0.0185) | 18, 18 | 54, 44 | 0, 0 |
+| R3, no ceiling | d | L 5, w 0.1 | +0.0040 (−0.0001 to +0.0149) | −0.0151 | +0.0106 / +0.0012 / 0 | +0.0019 (−0.0084 to +0.0126) | 75, 69 | 128, 112 | 1, 0 |
+| *RM3 of HYP-8* | | | +0.0113 (−0.0027 to +0.0293) | | +0.0053 / +0.0016 / +0.0270 | +0.0046 (−0.0073 to +0.0177) | 75, 64 | 116, 94 | 1, 0 |
+
+### Page of 50, against E alone
+
+| Rule | Source | Setting | Recall (interval) | Lowest | By set | Questions | Passages | Questions where E is short |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R1 | a | all three | 0 | 0 | 0 / 0 / 0 | 0, 0 | 0, 0 | 0, 0 |
+| R1 | b | L 1 | +0.0030 (0 to +0.0120) | +0.0030 | 0 / 0 / +0.0090 | 1, 0 | 1, 0 | 1, 0 |
+| R1 | c | L 1 | +0.0060 (0 to +0.0180) | +0.0030 | 0 / 0 / +0.0180 | 2, 0 | 2, 0 | 2, 0 |
+| R1 | d | L 5 | +0.0084 (0 to +0.0236) | +0.0036 | +0.0160 / +0.0003 / +0.0090 | 4, 0 | 5, 0 | 4, 0 |
+| R2 | a | L 1, m 2 | −0.0037 (−0.0092 to −0.0014) | −0.0211 | −0.0053 / −0.0057 / 0 | 1, 81 | 2, 128 | 0, 0 |
+| R2 | b | L 1, m 2 | −0.0004 (−0.0084 to +0.0103) | −0.0131 | −0.0053 / −0.0049 / +0.0090 | 1, 64 | 1, 100 | 1, 0 |
+| R2 | c | L 1, m 2 | +0.0082 (−0.0053 to +0.0253) | −0.0093 | −0.0053 / −0.0061 / +0.0360 | 5, 81 | 6, 130 | 2, 0 |
+| R2 | d | L 5, m 2 | +0.0090 (−0.0042 to +0.0270) | −0.0071 | +0.0149 / −0.0060 / +0.0180 | 8, 86 | 11, 138 | 4, 0 |
+| R3, ceiling | a | L 3, w 0.1 | +0.0007 (−0.0071 to +0.0112) | −0.0063 | −0.0053 / −0.0015 / +0.0090 | 17, 22 | 148, 153 | 0, 0 |
+| R3, ceiling | b | L 1, w 0.1 | +0.0012 (−0.0071 to +0.0120) | −0.0043 | −0.0053 / −0.0001 / +0.0090 | 7, 7 | 7, 7 | 1, 0 |
+| R3, ceiling | c | L 3, w 0.1 | +0.0044 (−0.0053 to +0.0181) | −0.0074 | −0.0053 / +0.0005 / +0.0180 | 15, 16 | 96, 79 | 2, 0 |
+| R3, ceiling | d | L 5, w 0.1 | +0.0082 (−0.0028 to +0.0238) | +0.0017 | +0.0106 / +0.0049 / +0.0090 | 96, 91 | 480, 384 | 4, 0 |
+| R3, no ceiling | a | L 3, w 0.1 | +0.0007 (−0.0071 to +0.0112) | −0.0074 | −0.0053 / −0.0015 / +0.0090 | 17, 22 | 148, 153 | 0, 0 |
+| R3, no ceiling | b | L 1, w 0.1 | +0.0012 (−0.0071 to +0.0120) | −0.0043 | −0.0053 / −0.0001 / +0.0090 | 7, 7 | 7, 7 | 1, 0 |
+| R3, no ceiling | c | L 3, w 0.3 | +0.0088 (−0.0055 to +0.0270) | +0.0008 | −0.0106 / +0.0010 / +0.0360 | 23, 27 | 159, 150 | 2, 0 |
+| R3, no ceiling | d | L 1, w 0.3 | +0.0132 (−0.0025 to +0.0330) | +0.0067 | +0.0078 / +0.0047 / +0.0270 | 118, 108 | 1126, 967 | 3, 0 |
+| *RM3 of HYP-8* | | | +0.0080 (+0.0006 to +0.0221) | | +0.0106 / +0.0045 / +0.0090 | 92, 80 | 372, 294 | 2, 0 |
+
+- **Inside the interval:** every gain in the two tables holds 0 in its interval, or touches it. The one exception is the bar, HYP-8's own RM3 at 50, and it has 80 questions that lose a right passage beside 92 that gain one.
+- **Where E has fewer than k passages:** 17 questions at 10, 68 at 50. Of the 17 at most 1 gains a right passage, with (d). Of the 68 at most 4 do with (d), 2 with (c), 1 with (b) and none with (a). R1's second way asks for 10.
+- **Where E has none:** 4 questions, all in the text set. **No source brings any of them a right passage,** under any rule. A word that no passage holds has only (c) to help it.
+- **Questions without an answer** (4 text, 1 commerce): none got a result only through an alternate. Five questions say little.
+- **Two settings have an nDCG at 10 whose interval lies just above 0:** (a), L = 1, w = 0.1, with and without the ceiling: +0.0010 (+0.0000 to +0.0026). Among 120 settings that is what chance gives, and it is a tenth of what HYP-8 asked.
+- **The ceiling hardly matters at 10.** With and without it the best lines are the same: at w up to 0.5 a passage with alternates alone seldom reaches the first ten.
+
+### The cost
+
+*Middle question, and 19 of 20 in brackets.* "Passages" are those that get a score.
+
+| | Lists: text | Lists: commerce | Lists: Tamil | Passages: text | Passages: commerce | Passages: Tamil |
+| --- | --- | --- | --- | --- | --- | --- |
+| **E** | 6 (14) | 7 (13) | 7 (12) | 230 (290) | 8,064 (34,480) | 63 (199) |
+| a, L 1 | 9 (21) | 10 (18) | 10 (17) | 233 (294) | 8,299 (34,840) | 68 (202) |
+| a, L 5 | 19 (42) | 21 (36) | 20 (37) | 238 (304) | 10,214 (35,422) | 93 (209) |
+| b, L 1 | 8 (18) | 9 (16) | 8 (12) | 232 (292) | 8,433 (34,532) | 63 (199) |
+| b, L 5 | 11 (25) | 12 (24) | 8 (13) | 234 (297) | 10,186 (34,542) | 63 (199) |
+| c, L 1 | 9 (18) | 10 (18) | 12 (21) | 235 (295) | 8,957 (34,581) | 73 (200) |
+| c, L 5 | 15 (28) | 22 (39) | 25 (44) | 240 (303) | 10,618 (34,687) | 84 (205) |
+| d, L 1 | 12 (25) | 10 (19) | 13 (22) | 243 (314) | 11,056 (35,234) | 86 (206) |
+| d, L 5 | 35 (72) | 22 (43) | 36 (61) | 276 (353) | 19,454 (37,326) | 151 (225) |
+
+One alternate a word reads 1 to 6 lists more. Five from (a), (c) or (d) read two and a half to six times as many as E. (d) also reads its 10 first passages, and at five a word scores more than twice as many passages on commerce. (b) finds few alternates in Tamil: for the middle question none. No time was measured.
+
+## The room, measured after the figures
+
+*Not in "Fixed before the run": added when the figures were known, because they do not say whether the rules or the sources fail. No setting was added.* The program's `room` step asks what R1 and R2 would give with a source that is **never wrong**: its new passages are the right ones that E lacks, and nothing else. No source can do better under these two rules.
+
+| Set | Right passages not in E | Questions that have one | R1 at 10 | R1 at 50 | R2 at 10 (m = 1) | R2 at 50 (m = 2) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Text search | 18 of 130 | 13 of 94 | +0.0585 | +0.0585 | +0.1067 | +0.1177 |
+| Commerce | 297 of 49,541 | 31 of 131 | 0 | +0.0003 | +0.0124 | +0.0146 |
+| Tamil | 15 of 111 | 15 of 111 | 0 | +0.0631 | +0.1351 | +0.1351 |
+
+**So on text and Tamil the rules leave room, and the sources do not fill it.** One kept place in ten would be worth more than 0.10 there if it held the right passage. A source that is never wrong helps 28 questions of the two sets in that way; the best source here helps 3.
+
+**On commerce there is little room.** Only 6 in 1,000 right products share no word with their question.
+
+**A mark that could not be met.** R1's second way asks for at least 10 questions that gain. At 10 no more than 6 questions of these parts can gain under R1, whatever the source. So at 10 that mark could only fail here. At 50 it could have been met (14 questions can gain); the best source reached 4.
+
+## A plain reading
+
+1. **With alternates taught by the texts alone, nothing is worth fresh questions.** That is the page's own rule applied, and the figures are not near it: the two best gains (+0.0109 at 10, +0.0132 at 50) have intervals that hold 0, were picked out of 120, and as many questions or nearly as many lose a right passage as gain one.
+2. **R1 is the rule that keeps the maintainer's wish, and it is safe.** It never took a right passage away, as proved. It brought one for at most 4 questions of 336. It works only where the question's own words find little, which is seldom: 17 of 336 questions at a page of 10.
+3. **R2 is the wrong rule for these sources.** On commerce, at 10, it throws a right passage out for 82 to 105 of 131 questions with (a), (c) and (d), and brings one for 1 to 4. A product that shares no word with the question is seldom among the right ones, and one that nobody judged counts as wrong. All 72 of its settings lose a right passage on more questions than they gain one.
+4. **R3 moves passages that E already had, and brings few new ones to the first ten.** Its gains on commerce come with losses of the same size. This is HYP-8's question asked again with other weights, and HYP-8 answered it.
+5. **The forms of a word (c) help Tamil and nothing else.** Nearly all of (c)'s gain is there: at most 5 of 111 questions at 10 and 6 at 50. HYP-8 saw the same with C0. Such a form can turn a statement into its denial, which these grades do not see. If Tamil matters, the place to look is the analyser (VQ-383), and not a list of alternates.
+6. **(a) and (b) bring next to nothing right.** Words that stand together are more often about the same thing than names for it.
+
+**What the author expected, held against this.** Right: no setting passes at 10; (a) and (b) bring almost nothing; R1 does next to nothing on commerce; (c) is best on Tamil. Wrong: R3 with the ceiling does move commerce, inside E; R2 at 50 does not break even in questions; and no setting of (c) passes at 50 either.
+
+## What a judging run would need
+
+- **A better source first.** The program takes any table of the fixed format, so a table made another way, by a person or by a model, can be measured on these same parts for the price of one run of about a minute. The room above says what it can hope for.
+- **Fresh questions,** which are the maintainer's to grant. Every half that was judged is spent.
+- **Questions of the right kind.** The gain can only come where a right passage shares no word with the question: 13 of 94, 31 of 131 and 15 of 111 here. A set for this question should be made of such questions in a known share, with some that have no answer at all.
+- **Judgements of what the alternates bring,** and for Tamil a grade that sees a denial.
+- **One setting named beforehand,** and one k. The first choice is R1 at 10 and 50, as it cannot do harm to a page.
+
+## Least certain
+
+1. **These questions have been used three times before,** and the marks were written by one who knew those figures. The verdict "not worth it" is likely to stand, as reuse flatters. The order among the settings means nothing.
+2. **Few questions decide.** On text and Tamil a whole gain is 1 to 8 questions. An interval that holds 0 does not show that the gain is 0; it could be +0.03.
+3. **Commerce counts unjudged products as wrong,** and has so many right ones that recall at 10 is 0.06 by its nature. The counts of questions say more there than recall does.
+4. **R2's reading.** The new passages stand last on the page, and E's own next passages fill what is empty before them. Recall does not depend on it; nDCG does. This was written into the rule before the run, after the first commit of the page.
+5. **The choices of the sources** (3 passages together, NPMI, a cosine of 0.2, 10 first passages, words in a tenth of the passages) were set by judgement and not tried. Another choice could do better. The room says how much there is to win, and nothing here came near it.
+6. **The scoring is the research programs' Python,** which S8-T36 showed equal to the Python reference on these questions. The engine itself was not run.

@@ -323,6 +323,31 @@ class Command(unittest.TestCase):
         for bad in (*self.stock, *PRODUCT_IDS, *QUERY_IDS, "zqx", str(self.tmp)):
             self.assertNotIn(bad, written)
 
+    def test_the_room_is_what_no_source_can_pass(self):
+        for name in script.SETS:
+            status, said = self.go("room", "--set", name, "--sieved", self.tmp / "one" / name,
+                                   "--work", self.tmp / "one/work")
+            self.assertEqual(status, 0, said)
+            found = json.loads(said.split(" ", 1)[1])
+            look = json.loads((self.tmp / "one" / f"{name}.json").read_text(encoding="utf-8"))
+            held = [r for r in look["records"] if r["answered"]]
+            for k in script.KS:
+                for n, setting in enumerate(script.settings(look["sources"], k)):
+                    if setting["rule"] == "R1":
+                        gain = sum(r["rows"][str(k)][n][0] - r["today"][str(k)][0] for r in held) / len(held)
+                        self.assertLessEqual(gain, found["recall"][str(k)]["R1"][0] + 1e-9)
+                self.assertEqual(found["recall"][str(k)]["R1"][2], 0)
+
+    def test_room_by_hand(self):
+        class Asks:
+            text, worth = "tarnik", {0: 2, 1: 2, 2: 2}
+            def mark(self, _rows):
+                pass
+        model = base.Model([chunk("p0", "tarnik"), chunk("p1", "velo"), chunk("p2", "rumba"), chunk("p3", "keldo")])
+        found = script.room(model, [Asks()])
+        self.assertEqual((found["right_passages"], found["not_in_E"], found["questions_with_one_not_in_E"]), (3, 2, 1))
+        self.assertAlmostEqual(found["recall"]["10"]["R1"][0], 2 / 3)
+
     def test_the_sum_by_hand(self):
         value = json.loads((self.tmp / "one/sum.json").read_text(encoding="utf-8"))
         looks = {n: json.loads((self.tmp / "one" / f"{n}.json").read_text(encoding="utf-8")) for n in script.SETS}
