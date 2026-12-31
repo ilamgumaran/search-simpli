@@ -133,15 +133,21 @@ def questions_of(set_name: str, sieved: Path) -> tuple[dict, list]:
     """(files, questions) of a sieved copy; refused if it holds any other question."""
     text = set_name == "text"
     # the loader drops the second half of the commerce set, so what the copy holds is read here
+    judged: list = []                   # the text set keeps its judgements with its questions
     if set_name == "commerce":
         with (sieved / "query.csv").open(encoding="utf-8", newline="") as handle:
             idents = [row["query_id"] for row in csv.DictReader(handle, delimiter="\t")]
+        with (sieved / "label.csv").open(encoding="utf-8", newline="") as handle:
+            judged = [row["query_id"] for row in csv.DictReader(handle, delimiter="\t")]
     elif text:
         idents = [q["id"] for q in json.loads((sieved / "judgments.json").read_text(encoding="utf-8"))["questions"]]
     else:
         idents = [row["_id"] for row in base.public.read_rows(sieved, "queries")]
+        judged = [row["query-id"] for row in base.public.read_rows(sieved, "qrels")]
     if not idents or not all(wanted(set_name, ident) for ident in idents):
         raise Refused("The copy holds a question of another part, or none.")
+    if not all(wanted(set_name, ident) for ident in judged):
+        raise Refused("The copy holds a judgement of another part.")
     files, questions = base.load_questions(set_name, None if text else sieved,
                                            sieved / "judgments.json" if text else None)
     if len(questions) != len(idents) or any(base.half_of(set_name, q.q) != base.CHOOSING for q in questions):
@@ -596,6 +602,8 @@ def summarise(looks: list[dict], processes: int = 1) -> dict:
     sources = looks[0]["sources"]
     if any(one["sources"] != sources for one in looks) or len({one["set"] for one in looks}) != len(looks):
         raise Refused("The looks are not of different sets with the same sources.")
+    if any(base.half_of(one["set"], r["q"]) != base.CHOOSING for one in looks for r in one["records"]):
+        raise Refused("A look holds a record of another part.")
     records = {one["set"]: one["records"] for one in looks}
     out: dict = {"sources": sources, "sets": {}, "every": {}, "rm3": {}, "cost": {}}
     for name, held in records.items():

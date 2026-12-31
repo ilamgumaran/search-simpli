@@ -208,6 +208,102 @@ class Table(unittest.TestCase):
             self.assertNotIn("tarnik", str(refused.exception))
 
 
+class ByHand(unittest.TestCase):
+    """One question at a page of 50. E is 50 long: passage n holds the question's word
+    once among n + 1 words, so the shortest stands first. Twelve new passages hold the
+    alternate and stand in the same manner."""
+
+    def setUp(self):
+        self.model = base.Model(
+            [chunk(f"p{n:02d}", "tarnik" + " velo" * n, "same.md") for n in range(50)]
+            + [chunk(f"x{n:02d}", "rumba" + " velo" * n, "same.md") for n in range(12)])
+
+    def look(self, right):
+        ids = {ident: at for at, ident in enumerate(self.model.ids)}
+
+        class Asks:
+            text, q, worth, judged = "tarnik", "0", {ids[i]: 1 for i in right}, {ids[i] for i in right}
+        record = script.look_question(self.model, Asks(), {"x": {"tarnik": [("rumba", 0.5)]}}, ["x"])
+        return json.loads(json.dumps(record))
+
+    def rows(self, record, k):
+        """{(rule, its number): figures} at L = 1."""
+        return {(s["rule"], s.get("m")): row for s, row in zip(script.settings(["x"], k), record["rows"][str(k)])
+                if s["L"] == 1 and s["rule"] != "R3"}
+
+    def test_a_page_of_50(self):
+        # right: E's places 5, 20, 45 and 49, and the first and third of the new ones
+        record = self.look(["p04", "p19", "p44", "p48", "x00", "x02"])
+        self.assertEqual((record["length"], record["today"]["50"][0], record["today"]["10"][0]), (50, 4 / 6, 1 / 6))
+        self.assertEqual(record["today"]["50"][2], 46)
+        rows = self.rows(record, 50)            # recall, nDCG, entering, leaving, nobody judged
+        self.assertEqual(rows["R1", None], [4 / 6, None, 0, 0, 46])
+        self.assertEqual(rows["R2", 2], [4 / 6, None, 1, 1, 46])        # places 49 and 50 go; x00, x01 come
+        self.assertEqual(rows["R2", 5], [5 / 6, None, 2, 1, 45])        # places 46 to 50 go; x00 to x04 come
+        self.assertEqual(rows["R2", 10], [4 / 6, None, 2, 2, 46])       # place 45 goes too
+        ten = self.rows(record, 10)
+        self.assertEqual([ten["R2", 1][n] for n in (0, 2, 3)], [2 / 6, 1, 0])   # place 10, a wrong one, goes
+
+    def test_a_question_with_50_is_not_short_at_50(self):
+        record = self.look(["p04", "x00"])
+        self.assertEqual(script.summed({"text": [record]}, lambda r: r["rows"]["50"][0], 50)["short"]["questions"], 0)
+        record["length"] = 49
+        self.assertEqual(script.summed({"text": [record]}, lambda r: r["rows"]["50"][0], 50)["short"]["questions"], 1)
+
+    def test_a_right_passage_enters_only_by_an_alternate(self):
+        # 1 and 2 come, both right, 2 without an extra; 8 and 9 go, 9 right
+        self.assertEqual(script.figures([0, 1, 2], [0, 8, 9], {1: 0.5, 2: 0.0}, {1: 1, 2: 1, 9: 1}, {1, 2, 9}, 50),
+                         [2 / 3, None, 1, 1, 1])
+
+
+class FixedNumbers(unittest.TestCase):
+    page = " ".join((ROOT / "docs/vision/research-track/hyp-12-alternates-below-exact.md")
+                    .read_text(encoding="utf-8").split())
+
+    def test_the_program_holds_what_the_page_fixes(self):
+        for held, value, said in (
+                (script.KS, (10, 50), "**Recall at 10 and at 50.**"),
+                (script.AT_MOST, (1, 3, 5), "L = 1, 3, 5."),
+                (script.PLACES, {10: (1, 2, 5), 50: (2, 5, 10)}, "m = 1, 2, 5 at k = 10 and m = 2, 5, 10 at k = 50"),
+                (script.WEIGHTS, (0.1, 0.3, 0.5), "R3 with w = 0.1, 0.3, 0.5"),
+                (script.TOGETHER_FLOOR, 3, "in the same passage as `q` at least 3 times"),
+                (script.COMPANY_FLOOR, 0.2, "The cosine of the two lists; only from 0.2"),
+                (script.COMPANY_WIDTH, 4, "The neighbours up to 4 places away"),
+                (script.FEEDBACK_PASSAGES, 10, "The 10 first passages of E"),
+                ((base.C_LEAST, base.C_SHARE_TENTHS), (3, 6), "at least 3 letters and at least 60 %"),
+                ((base.DRAWS, base.SEED), (10000, 7), "10,000 draws of the questions with replacement within each set, seed 7"),
+                (1 - 2 * base.INTERVAL_EDGE_PER_100000 / 100000, 0.9875, "**Interval:** 98.75 %")):
+            self.assertEqual(held, value, said)
+            self.assertIn(said, self.page)
+
+    def test_the_interval_of_a_sum(self):
+        r = random.Random(4)
+        gains = [r.random() - 0.4 for _ in range(30)]
+        records = {"text": [{"answered": True, "length": 60, "today": {"50": [0.0, 0.0, 0]}, "row": [g, None, 0, 0, 0]}
+                            for g in gains]}
+        found = script.summed(records, lambda r: r["row"], 50)["recall"]
+        r = random.Random(7)
+        drawn = sorted(math.fsum(r.choices(gains, k=30)) / 30 for _ in range(10000))
+        self.assertEqual((found["low"], found["high"]), (drawn[62], drawn[9937]))      # the 63rd from each end
+
+    def test_the_floors_of_a_and_b(self):
+        others = [f"prind{chr(97 + n)}" for n in range(12)]
+        twice = base.Model([chunk(f"p{n}", t) for n, t in enumerate(
+            ["tarnik velo", "tarnik velo rumba", "tarnik rumba", "tarnik rumba keldo", *others])])
+        self.assertEqual([t for t, _s in script.together(twice, ["tarnik"])["tarnik"]], ["rumba"])
+
+    def test_feedback_weighs_as_much_as_the_question_and_reads_ten(self):
+        model = base.Model([chunk("p0", "tarnik keldo velo rumba"),
+                            *[chunk(f"q{n}", f"prind{chr(97 + n)}") for n in range(12)]])
+        extra, added = script.feedback_extras(script.Asked(model, "tarnik keldo"), 1)
+        self.assertEqual(added, ["rumba", "velo"])
+        weight = base.idf(model.n, 1) * model.part("velo", {})[0]
+        self.assertAlmostEqual(extra[0], 2 * weight)        # two words, half each, weigh as the question's two
+        texts = [chunk(f"p{n:02d}", "tarnik" + " velo" * n + f" drisk{chr(97 + n)}", "same.md") for n in range(12)]
+        _extra, added = script.feedback_extras(script.Asked(base.Model(texts), "tarnik"), 40)
+        self.assertEqual({w for w in added if w.startswith("drisk")}, {f"drisk{chr(97 + n)}" for n in range(10)})
+
+
 class Marks(unittest.TestCase):
     def row(self, **changes):
         row = {"recall": {"mean": 0.02, "low": 0.001, "by_set": {"text": 0.02, "tamil": 0.02}},
@@ -310,6 +406,32 @@ class Command(unittest.TestCase):
             self.assertEqual(status, 1)
             self.assertIn("another part", said)
         self.assertFalse((self.tmp / "refused").exists())
+
+    def test_a_copy_with_a_judgement_of_another_part_is_refused(self):
+        other = next(q for q in QUERY_IDS if not script.wanted("commerce", q))
+        ask = next(f"zqx-ask-{k}" for k in range(99) if not script.wanted("tamil", f"zqx-ask-{k}"))
+        copies = {name: {p.name: p.read_text(encoding="utf-8") for p in (self.tmp / "one" / name).iterdir()}
+                  for name in ("commerce", "tamil")}
+        copies["commerce"]["label.csv"] += f"9999\t{other}\t{PRODUCT_IDS[0]}\tExact\r\n"
+        grades = json.loads(copies["tamil"]["qrels-0.json"])
+        grades["rows"].append({"row": {**grades["rows"][0]["row"], "query-id": ask}})
+        copies["tamil"]["qrels-0.json"] = json.dumps(grades)
+        for name, files in copies.items():
+            folder = self.tmp / "judgement" / name
+            folder.mkdir(parents=True)
+            for file, text in files.items():
+                (folder / file).write_text(text, encoding="utf-8")
+            with self.assertRaisesRegex(script.Refused, "a judgement of another part"):
+                script.questions_of(name, folder)
+
+    def test_a_record_of_another_part_is_not_summed(self):
+        looks = [json.loads((self.tmp / "one" / f"{n}.json").read_text(encoding="utf-8")) for n in script.SETS]
+        for one in looks:
+            kept = one["records"][0]["q"]
+            one["records"][0]["q"] = "f" + kept[1:]
+            with self.assertRaisesRegex(script.Refused, "a record of another part|A look holds a record"):
+                script.summarise(looks)
+            one["records"][0]["q"] = kept
 
     def test_no_step_can_name_another_part(self):
         options = {o for sub in script.parser()._subparsers._group_actions[0].choices.values()
