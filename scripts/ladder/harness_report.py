@@ -97,7 +97,13 @@ def _two_places(figures: dict) -> list:
     """The counts over the results kept by `check`, a table for the outcomes and one for the lower-ranked place."""
     out = ["## Questions of two places, over the results kept", "", _sort_line(figures["kinds_by_sort"]), "",
            "Counted over the 50 results that `check` keeps for each question no label guards (on way a, asked by one "
-           "who sees every file). Unlike the figures by kind, these results are not read back against the files.", ""]
+           "who sees every file). A result that does not read back keeps its rank and gets no credit for a place.", ""]
+    for way, deep in sorted(figures["deep_answers"].items()):
+        out.append("%s: the 50-deep answers, %s." % (way.capitalize(), (
+            "read back, %d results: not readable (file or lines) %d, out of scope %d, text not the cited lines' %d "
+            "(figures, not gates)" % (deep["results"], deep["not_readable"], deep["out_of_scope"],
+                                      deep["text_not_the_cited_lines"])) if deep["read_back"] else deep["note"]))
+    out.append("")
     for title, name in (("Places found", "at"), ("Rank of the lower-ranked place", "lower_place")):
         rows = []
         for way, kinds in sorted(figures["two_places"].items()):

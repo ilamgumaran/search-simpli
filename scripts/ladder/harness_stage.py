@@ -324,7 +324,8 @@ def step_check(args, root: Path, run_dir: Path) -> None:
                 checks.append(hk.check_answer(folder, needle, other, labels, (), TOP_K, eligible=eligible, raw=raw))
             if not needle.asker:  # asked, on way a, by one who sees every file, as a folder index does
                 deep, _raw = _ask(server.port, params_of(needle, every, PLAN_DEPTH), timeout)
-                plan[needle.id] = {"kind": needle.kind, "results": hk.shape_of(deep)}
+                plan[needle.id] = {"kind": needle.kind, "results": hk.shape_of(deep),
+                                   "marks": hk.marks_of(folder, deep, labels if labelled else {}, every, eligible)}
                 # The serve door against the command line, both asked without labels, ten deep.
                 line = hk.results_of(hd.cli_query(searchd, index, needle.question, TOP_K, timeout_s=timeout))
                 doors.append((needle.id, needle.kind, hk.shape_of(results), hk.shape_of(line)))
@@ -633,7 +634,7 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
     commands.append("python3 scripts/ladder/harness_stage.py report --root LADDER_ROOT --run %s%s" % (
         primary["name"], " --with " + " ".join(r["name"] for r in runs[1:]) if len(runs) > 1 else ""))
     loads, load_rows, found, controls_by_way, memory, ratios = [], [], {}, {}, {}, {}
-    ranked = {}
+    ranked, deep = {}, {}
     kinds = {n.kind for n in corpus.stage_needles(stage)}
     for run in runs:
         way = run["settings"]["way"]
@@ -656,6 +657,7 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
         if run["check"]:
             found["way %s" % way] = hk.figures(run["check"]["serve_checks"])
             ranked["way %s" % way] = hk.two_places(corpus.stage_needles(stage), run["check"]["plan_answers"])
+            deep["way %s" % way] = hk.deep_answers(run["check"]["plan_answers"])
         controls_by_way["way %s" % way] = run["built"]["corpus_controls"]
         memory["way %s" % way] = {"highest_footprint_bytes": build["highest_footprint_bytes"],
                                   "under_16_gib": {True: "yes", False: "no", None: "not measured"}[
@@ -716,7 +718,7 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
         "builds": builds, "load": load_rows, "gates_at_zero": gates,
         "figures": {"found_by_kind_serve": found, "exact_plan": exact, "serve": serve, "memory": memory,
                     "index_bytes_per_text_byte": ratios,
-                    "both_places_in_first_ten": hk.both_places(checks), "two_places": ranked,
+                    "both_places_in_first_ten": hk.both_places(checks), "two_places": ranked, "deep_answers": deep,
                     "kinds_by_sort": {sort: sorted(k for k in kinds if hk.sort_of(k) == sort)
                                       for sort in hk.WORDS},
                     "unanswerable_questions_that_got_results": sum(

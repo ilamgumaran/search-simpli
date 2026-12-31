@@ -133,7 +133,12 @@ before it and the highest footprint. The report also says for each way whether t
 - **Places found and the lower-ranked place:** counted over the 50 results that `check` keeps for each question no label
   guards, at 1, 3, 10, 20, 30 and 50, for each way. The second table gives the rank of the place found later, with
   three outcomes kept apart: *found*; *another passage of the file only* (every place not held has its file among the
-  results counted); *not among them*. These results are not read back against the files.
+  results counted); *not among them*. Before the text of these 50 is let go, `check` reads each result back as it
+  reads the ten: an eligible file, the cited lines there, the text theirs. A result that fails keeps its rank and gets no
+  credit, for a place or for its file. The report gives for the deep answers of each way three counts apart from all
+  others (*not readable*, *out of scope*, *text not the cited lines'*); they are figures, not gates. A record made
+  before this holds no such reading: its deep figures are given **by place only, not read back**. The exact plan compares
+  what it compared before.
 - **Exact plan:** the fields compared are **path, lines, score and text** (the text by its digest) of the first ten,
   with 50 kept so that a tie at the tenth place can be seen. Only *same* is equality. (i) Way a against way b on every
   question no label guards: an order of equal scores, and *another passage of the same file at the same score* (a

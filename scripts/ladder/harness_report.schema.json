@@ -103,9 +103,10 @@
     },
     "figures": {
       "type": "object",
-      "required": ["both_places_in_first_ten", "two_places", "kinds_by_sort"],
+      "required": ["both_places_in_first_ten", "two_places", "kinds_by_sort", "deep_answers"],
       "properties": {
         "two_places": {"type": "object"},
+        "deep_answers": {"type": "object"},
         "kinds_by_sort": {"type": "object", "required": ["witnesses", "facts"]},
         "both_places_in_first_ten": {"type": "object", "required": ["answers", "both"]}
       }

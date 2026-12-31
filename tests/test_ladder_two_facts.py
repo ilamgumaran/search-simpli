@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "ladder"))
@@ -21,6 +22,7 @@ import check_manifest  # noqa: E402
 import common  # noqa: E402
 import gen_corpus  # noqa: E402
 import test_ladder_corpus as made  # noqa: E402  (its helpers; its test classes are not taken in by name)
+import test_ladder_mends as mends  # noqa: E402
 import test_ladder_stage as driven  # noqa: E402
 import harness_check as hk  # noqa: E402
 import harness_corpus as hc  # noqa: E402
@@ -161,7 +163,7 @@ class Words(unittest.TestCase):
         self.assertIn(said, load)
 
     def test_the_new_form_requires_its_new_fields(self):
-        for name in ("two_places", "kinds_by_sort"):
+        for name in ("two_places", "kinds_by_sort", "deep_answers"):
             report = a_report()
             del report["figures"][name]
             self.assertTrue(any(name in e for e in hrep.validate(report)), name)
@@ -528,6 +530,128 @@ class Engine(driven.Driven):
                     self.assertEqual(sum(counts.values()), table["questions"], kind)
 
 
+class DeepAnswers(unittest.TestCase):
+    """Ruling 17: a result past the tenth is read back before it is given credit for a place."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        for name in ("a", "b"):
+            (self.folder / name).write_text("".join("line %d of %s\n" % (i, name) for i in range(1, 11)))
+
+    def result(self, path: str, line: int, content: str = None, end: int = None) -> dict:
+        return {"path": path, "start_line": line, "end_line": end or line, "score": 1.0,
+                "content": "line %d of %s" % (line, path) if content is None else content}
+
+    def looked_at(self, eleventh: dict, eligible=("a", "b")) -> tuple:
+        """The two places are a:5, found first, and b:7, cited by the result at rank 11."""
+        results = [self.result("a", 5)] + [self.result("a", 1)] * 9 + [eleventh]
+        marks = hk.marks_of(self.folder, results, {}, (), set(eligible))
+        kept = {"n": {"results": hk.shape_of(results), "marks": marks}}
+        made_needle = needle("n", "two_files", [place("a", 5), place("b", 7)])
+        table = hk.two_places([made_needle], kept)["two_files"]
+        return [table["at"][str(k)]["both witnesses found"] for k in (20, 30, 50)], table, hk.deep_answers(kept)
+
+    def counted(self, deep: dict) -> dict:
+        return {fault: deep[fault] for fault in hk.FAULTS if deep[fault]}
+
+    def refused(self, eleventh: dict, fault: str, **more) -> None:
+        found, table, deep = self.looked_at(eleventh, **more)
+        self.assertEqual(found, [0, 0, 0])
+        self.assertEqual(self.counted(deep), {fault: 1})
+        self.assertEqual((deep["read_back"], deep["results"]), (True, 11))
+        self.assertEqual(table["lower_place"]["50"]["not among them"], 1)
+
+    def test_the_right_text_is_credited(self):
+        found, _table, deep = self.looked_at(self.result("b", 7))
+        self.assertEqual((found, self.counted(deep)), ([1, 1, 1], {}))
+
+    def test_wrong_text_citing_the_right_lines(self):
+        self.refused(self.result("b", 7, "line 8 of b"), "text_not_the_cited_lines")
+
+    def test_an_empty_text(self):
+        self.refused(self.result("b", 7, ""), "text_not_the_cited_lines")
+
+    def test_a_path_that_is_not_in_the_manifest(self):
+        self.refused(self.result("b", 7), "out_of_scope", eligible=("a",))
+
+    def test_a_line_beyond_the_file_s_end(self):
+        self.refused(self.result("b", 7, end=99), "not_readable")
+
+    def test_a_result_that_fails_keeps_its_rank(self):
+        results = ([self.result("a", 5)] + [self.result("a", 1)] * 3 + [self.result("a", 2, "wrong")]
+                   + [self.result("a", 1)] * 15 + [self.result("b", 7)])  # the later place at rank 21
+        kept = {"n": {"results": hk.shape_of(results),
+                      "marks": hk.marks_of(self.folder, results, {}, (), {"a", "b"})}}
+        table = hk.two_places([needle("n", "two_files", [place("a", 5), place("b", 7)])], kept)["two_files"]
+        self.assertEqual([table["lower_place"][str(k)]["found"] for k in (20, 30)], [0, 1])
+
+    def test_a_record_made_before_says_it_was_not_read_back(self):
+        kept = {"n": {"results": [["a", 5, 5, 1.0, ""], ["b", 7, 7, 1.0, ""]]}}
+        deep = hk.deep_answers(kept)
+        self.assertEqual(deep, {"read_back": False, "note": "by place only, not read back"})
+        report = a_report()
+        report["figures"]["deep_answers"] = {"way b": deep}
+        self.assertIn("Way b: the 50-deep answers, by place only, not read back.", hrep.markdown(report))
+
+
+class CheckStep(driven.Driven):
+    """The step `check` itself keeps the reading, through the driver with stand-ins for the engine."""
+
+    def checked(self, run: str) -> Path:
+        searchd = self.tmp / "searchd"
+        if not searchd.exists():
+            searchd.write_text(driven.STAND_IN.format(python=sys.executable))
+            searchd.chmod(0o755)
+            (self.tmp / "lib").write_text("no library is called by way b")
+        self.corpus(run, "b", searchd, self.tmp / "lib", "--two-facts")
+        self.step("validate", run)
+        self.step("build", run)
+
+        class Engine(mends.Engine):
+            def answer(self, question, labels=()):
+                out = super().answer(question, labels)
+                out["results"].append({"path": "nowhere.md", "start_line": 1, "end_line": 1, "content": "x",
+                                       "score": 0.1})
+                return out
+
+        engine = Engine(self.root)
+        with mock.patch.object(mends.hd, "Serve", engine.serve), \
+                mock.patch.object(mends.hd, "cli_query", engine.line), \
+                mock.patch.object(mends.hd, "direct_search", engine.direct), \
+                mock.patch.object(mends.hd, "mcp_one_call",
+                                  lambda *a: {"initialized": True, "tool_call_answered": True}):
+            self.step("check", run)
+        return self.root / "runs" / run
+
+    def reported(self, run: str) -> tuple:
+        self.step("report", run)
+        folder = self.root / "runs" / run / "report"
+        return (json.loads((folder / "report.json").read_text())["figures"]["deep_answers"],
+                (folder / "report.md").read_text())
+
+    def test_the_marks_are_kept_beside_the_shapes_and_counted(self):
+        kept = json.loads((self.checked("one") / "check.json").read_text())["plan_answers"]
+        for entry in kept.values():
+            self.assertEqual(len(entry["marks"]), len(entry["results"]))
+            self.assertEqual((entry["marks"][-1], set(entry["marks"][:-1]) - {""}), ("out_of_scope", set()))
+        deep, page = self.reported("one")
+        self.assertEqual(deep["way b"]["out_of_scope"], len(kept))
+        self.assertEqual((deep["way b"]["not_readable"], deep["way b"]["text_not_the_cited_lines"]), (0, 0))
+        self.assertIn("out of scope %d," % len(kept), page)
+
+    def test_a_run_without_marks_is_still_reported_and_says_so(self):
+        run = self.checked("two")
+        record = json.loads((run / "check.json").read_text())
+        for entry in record["plan_answers"].values():
+            del entry["marks"]
+        (run / "check.json").write_text(json.dumps(record))  # in the test's own temporary root
+        deep, page = self.reported("two")
+        self.assertEqual(deep["way b"], {"read_back": False, "note": "by place only, not read back"})
+        self.assertIn("by place only, not read back", page)
+
+
 def a_report() -> dict:
     gate = {"count": 0, "over": 1, "verdict": "pass"}
     two = needle("n", "two_files", [place("a", 5), place("b", 7)])
@@ -551,7 +675,8 @@ def a_report() -> dict:
                            "difference_from_exact_plan", "silently_missing_files")},
         "figures": {"both_places_in_first_ten": {"answers": 1, "both": 0},
                     "two_places": {"way a": hk.two_places([two], {"n": rows(("a", 5), ("b", 1))})},
-                    "kinds_by_sort": {"witnesses": ["two_files"], "facts": []}},
+                    "kinds_by_sort": {"witnesses": ["two_files"], "facts": []},
+                    "deep_answers": {"way a": hk.deep_answers({"n": {"marks": [""]}})}},
         "controls": {}, "unmeasured": [],
         "plan_gates": [{"gate": "build", "verdict": "reported (no gate yet)", "why": "w"}]}
 
