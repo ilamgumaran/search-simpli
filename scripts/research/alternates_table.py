@@ -4,7 +4,7 @@
     alternates_table.py make   --corpus NAME [--folder DIR] --way WAY --model-files DIR
                                [--any-script] [--package] --out DIR
     alternates_table.py count  --corpus NAME [--folder DIR] --table FILE [--beside FILE ...] --out FILE
-    alternates_table.py sample --table FILE --pairs N --out FILE
+    alternates_table.py sample --table FILE --model-files DIR --pairs N --out FILE
 
 NAME is `invented` (the repository's own generated folder), `tamil` or `commerce`
 (downloaded; `--folder` names where). **Only texts are read:** the generator, the
@@ -390,6 +390,17 @@ def change_cost(way, model, words, vectors, post, tokens, any_script, table) -> 
                                                   for w, held in table.items() if w not in chosen)}
 
 
+def pieces_counts(model, words: list[str], table: dict) -> dict:
+    """How much of a table is spelling: the pairs that have a word piece in common,
+    and among those of the kind `none of these`."""
+    pieces = dict(zip(words, map(set, model.pieces(words))))
+    pairs = [(word, other) for word, held in table.items() for other, _ in held]
+    left = [pair for pair in pairs if kind_of(*pair) == "none of these"]
+    return {"words_of_one_piece": sum(len(held) == 1 for held in pieces.values()),
+            "pairs_sharing_a_piece": sum(bool(pieces[a] & pieces[b]) for a, b in pairs),
+            "none_of_these_sharing_a_piece": sum(bool(pieces[a] & pieces[b]) for a, b in left)}
+
+
 def make(args) -> dict:
     out = outside(args.out)
     tokens = [core.tokenize(text) for text in passages_of(args.corpus, args.folder)]
@@ -411,7 +422,8 @@ def make(args) -> dict:
             "seconds": {"load": round(loaded - began, 2), "vectors": round(encoded - loaded, 2),
                         "nearest": round(done - encoded, 2), "all": round(done - began, 2)},
             "peak_bytes": top, "peak_bytes_before_the_model": before,
-            "change": change_cost(args.way, model, words, vectors, post, tokens, args.any_script, table)}
+            "change": change_cost(args.way, model, words, vectors, post, tokens, args.any_script, table),
+            "spelling": pieces_counts(model, words, table)}
     text = table_text(table)
     head["table_sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
     out.mkdir(parents=True)
@@ -438,7 +450,10 @@ def sampled(table: dict, pairs: int) -> list[tuple[str, str]]:
 def sample(args) -> dict:
     out = outside(args.out)
     chosen = sampled(read_table(args.table), args.pairs)
-    out.write_text("".join(f"{a}\t{b}\t{kind_of(a, b)}\n" for a, b in chosen), encoding="utf-8")
+    model = Plain(args.model_files.resolve())
+    pieces = {word: set(held) for pair in chosen for word, held in zip(pair, model.pieces(list(pair)))}
+    out.write_text("".join(f"{a}\t{b}\t{kind_of(a, b)}\t{'a' if pieces[a] & pieces[b] else 'no'} piece in common\n"
+                           for a, b in chosen), encoding="utf-8")
     return {"pairs": len(chosen)}
 
 
@@ -451,9 +466,10 @@ def parser() -> argparse.ArgumentParser:
         if name != "sample":
             sub.add_argument("--corpus", choices=CORPORA, required=True)
             sub.add_argument("--folder", type=Path)
+        if name != "count":
+            sub.add_argument("--model-files", type=Path, required=True)
         if name == "make":
             sub.add_argument("--way", choices=WAYS, required=True)
-            sub.add_argument("--model-files", type=Path, required=True)
             sub.add_argument("--any-script", action="store_true")
             sub.add_argument("--package", action="store_true")
         else:

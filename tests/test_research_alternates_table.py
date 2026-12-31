@@ -122,6 +122,12 @@ class Tables(unittest.TestCase):
         self.assertEqual(sum(got["kinds"].values()), 3)
         self.assertEqual(got["bytes"], len(script.table_text(table).encode("utf-8")))
 
+    def test_a_piece_in_common_is_counted(self):
+        table = {"zorva": [("boatva", 0.7), ("boat", 0.6)], "ferry": [("boat", 0.9)]}
+        got = script.pieces_counts(script.Plain(self.files), ["zorva", "boatva", "boat", "ferry"], table)
+        self.assertEqual(got, {"words_of_one_piece": 2, "pairs_sharing_a_piece": 1,      # ##va
+                               "none_of_these_sharing_a_piece": 1})
+
     def run_make(self, out, *more):
         said, errors = io.StringIO(), io.StringIO()
         with (mock.patch.object(script, "passages_of", lambda corpus, folder: PASSAGES),
@@ -139,6 +145,19 @@ class Tables(unittest.TestCase):
         self.assertTrue(json.loads(said)["change"]["lists_equal"])
         for word in self.post:
             self.assertNotIn(word, said)
+
+    def test_a_sample_is_the_same_every_time_and_says_what_is_spelling(self):
+        table = self.scratch / "table.tsv"
+        table.write_text("zorva\tboatva\t0.7000\nferry\tboat\t0.9000\n", encoding="utf-8")
+        kept = []
+        for name in ("one", "two"):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(script.main(["sample", "--table", str(table), "--model-files", str(self.files),
+                                              "--out", str(self.scratch / name)]), 0)
+            kept.append((self.scratch / name).read_text(encoding="utf-8"))
+        self.assertEqual(kept[0], kept[1])
+        self.assertEqual(sorted(kept[0].splitlines()), ["ferry\tboat\tnone of these\tno piece in common",
+                                                        "zorva\tboatva\tnone of these\ta piece in common"])
 
     def test_a_table_is_never_written_into_the_repository_or_over_another(self):
         code, _, errors = self.run_make(ROOT / "scripts" / "never")
