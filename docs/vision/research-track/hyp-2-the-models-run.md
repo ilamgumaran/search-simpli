@@ -1,38 +1,40 @@
 # HYP-2: the models, run
 
-**Status: Proposed research. Nothing here is adopted.** Run once on 31 December 2026 for [S8-T66](../../tasks/S8-T66.md) by Claude Opus 5.6. The registration is [HYP-2](hyp-2-a-small-delta.md); its marks were not moved. What it leaves open, and each choice taken, was written down [before any run](../../tasks/S8-T66.md#fixed-before-the-run). The letters (A8, D7, …) are that list's.
+**Status: Proposed research. Nothing here is adopted.** Run once on 31 December 2026 for [S8-T66](../../tasks/S8-T66.md) by Claude Opus 5.6. The registration is [HYP-2](hyp-2-a-small-delta.md); its marks were not moved. What it leaves open, and each choice taken, was written down [before any run](../../tasks/S8-T66.md#fixed-before-the-run). The letters (A8, D7, …) are that list's. **Mended the same day** after [the tester's Test](../../tasks/S8-T66.md#test-tester-31-dec-2026): no judged figure and no judgement changed; [what did](../../tasks/S8-T66.md#mends-after-the-test-researcher-31-dec-2026).
 
-**Marks:** *(measured size)* the size of a file that existed; *(model)* arithmetic of the two programs below on invented changes, **no measurement of an engine**; *(arithmetic)*; *(reasoning)*; *(published)*. MB are decimal.
+**Marks:** *(measured size)* the size of a file that existed; *(model)* arithmetic of the two programs below on invented changes, **no measurement of an engine**; *(arithmetic)*; *(reasoning)*; *(published)*. MB are decimal. The command that prints a table stands beside it, without the folder `scripts/research/`.
 
 | Program | Steps | Test |
 | --- | --- | --- |
-| [`hyp2_real_sizes.py`](../../../scripts/research/hyp2_real_sizes.py) | 2a, 2d | [17 tests](../../../tests/test_research_hyp2_real_sizes.py) |
-| [`publish_order_model.py`](../../../scripts/research/publish_order_model.py) | 2b, and 2a's crash mark | [10 tests](../../../tests/test_research_publish_order_model.py) |
+| [`hyp2_real_sizes.py`](../../../scripts/research/hyp2_real_sizes.py) | 2a, 2d | [25 tests](../../../tests/test_research_hyp2_real_sizes.py) |
+| [`publish_order_model.py`](../../../scripts/research/publish_order_model.py) | 2b, and 2a's crash mark | [16 tests](../../../tests/test_research_publish_order_model.py) |
 
 ## Figures against marks
 
 | Step | Registered mark | Figure | By the mark |
 | --- | --- | --- | --- |
 | **2a** | Pass: at least 5 times fewer text bytes, one file changed at 1,700 files. Stop: under 3 | **10.0, 11.0 and 20.4 times** on the three shapes, corrections at their upper limit; 10.1, 11.1 and 23.3 without corrections *(model)* | **Pass, for this mark** |
-| | No mixed state in the crash model | **0** of 667,648 states that open with today's calls; 0 of 200 with barriers *(model)* | **Pass, for this mark** |
+| | No mixed state in the crash model | **0** of 667,648 states that open with today's calls; 0 of 200 with barriers *(model)*. **It could not be otherwise:** with checksums assumed, 0 is so by definition ([what the count shows](#the-crash-mark)) | **Pass, for this mark,** by its words |
 | | All answers equal after 1,000 random changes | Not run: it needs the prototype | **Not judged** |
 | | Stop: the waiting list hides the gain | The mark has no number | **Does not count,** by the page's own words |
 | **2a as a whole** | | | **Not passed, not stopped: one mark is owed to the prototype** |
-| **2c** | Pass: corrections under 5 % of the lexical bytes at 20 % removed. Stop: over 20 % | None | **Not run, not judged.** It reads a built index, and this task may not |
+| **2c** | Pass: corrections under 5 % of the lexical bytes at 20 % removed. Stop: over 20 % | None | **Not run, not judged,** by a limit of this task and not of the registration ([below](#2c-not-run)) |
 | **2d** | Pass: within 1.5 times of the best fixed rule, every load | At most 1.000 times the better named rule; at most 1.014 times the best limit found afterwards *(model)* | Met |
 | | Stop: worse than the square-root rule on two loads of three | **k told as the load's mean:** worse on one of three. **k of each publish:** worse on three of three *(model)* | **The two readings differ** |
 | **2d as a whole** | | | **Not judged** (D7) |
-| **2b, the model** | Pass: 0 states in which neither generation is whole | **0** of 32,896 with both barriers *(model)* | **Pass, for this mark** |
+| **2b, the model** | Pass: 0 states in which neither generation is whole | **0** of 32,896 with both barriers *(model)*. One barrier alone meets this mark too ([below](#2b-the-order-of-writes)) | **Pass, for this mark** |
 | | Stop: the model finds no bad state today | 8,322,564 of 8,388,608 are bad *(model)* | **Not stopped** |
 | | Pass: median time of 200 publishes at most 10 % longer | Not run: it needs an engine and a phone | **Not judged** |
 | | Stop: Apple's rules do not cover renames | No document says that they do | **Open,** as the page expected |
 | **2b as a whole** | | | **Open** |
 
+**A share of states is not a chance of loss.** The model of 2b counts what the rules allow, not how often a drive does it.
+
 ## 2a. Two parts, real sizes
 
 ### The judged table
 
-1,700 files, one file a publish, 20,000 publishes, mean MB a publish *(model on measured sizes)*.
+1,700 files, one file a publish, 20,000 publishes, mean MB a publish *(model on measured sizes; `hyp2_real_sizes.py 2a`)*.
 
 | Data | Bytes counted | Whole rewrite | Two parts, no corrections | Two parts, corrections at their limit | Factor, none | Factor, at the limit |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -47,7 +49,7 @@ All twelve factors stand on one side of the marks, so A3 and A4 do not stop the 
 
 ### All registered sizes, not judged
 
-Corrections at their limit. MB a publish; in brackets, times fewer than the whole rewrite *(model)*.
+Corrections at their limit. MB a publish; in brackets, times fewer than the whole rewrite *(model; `hyp2_real_sizes.py 2a`)*.
 
 | Data | Files | Files a publish | Whole | Two parts | d3's fold | Eight segments |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -80,7 +82,7 @@ The heavy tail counts two files fewer: the engine does not read them. At 1,700 f
 
 ### What each assumption moves
 
-1,700 files, one file a publish. Factor, and MB for two parts *(model)*.
+1,700 files, one file a publish. Factor, and MB for two parts *(model; `hyp2_real_sizes.py 2a`)*.
 
 | Assumption | Phone, S6-T58 | Phone, generated | Heavy tail |
 | --- | ---: | ---: | ---: |
@@ -94,7 +96,15 @@ The heavy tail counts two files fewer: the engine does not read them. At 1,700 f
 
 No line crosses a mark.
 
-**One update of the phone's shape taken apart,** 30 files in the small part *(model)*:
+**The charge for a file's name on Apple devices.** There the engine's rename of a section file is a hard link and then a removal *(the tester, from [publication and recovery](../../publication-recovery.md) and the code)*. The judged run charges one rename. What Apple counts for a link was not found, so both ends stand here. Run after the judgement, no mark uses it *(model; `hyp2_real_sizes.py charge`)*:
+
+| A section file's name is charged as | Phone, S6-T58 | Phone, generated | Heavy tail | The phone's factor meets 5 at | meets 3 at |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One rename, 16 KB: as judged | 10.0 | 11.0 | 20.4 | 3.0 times all charges | 6.5 times |
+| A link as dear as a new file, 8, and a removal, 8 | 10.0 | 11.0 | 20.4 | 3.0 times | 6.5 times |
+| A link as dear as a rename, 16, and a removal, 8 | **9.1** | **10.1** | **20.2** | 2.6 times | 5.5 times |
+
+**One update of the phone's shape taken apart,** 30 files in the small part *(model; `hyp2_real_sizes.py 2a`)*:
 
 | | Bytes |
 | --- | ---: |
@@ -106,7 +116,7 @@ No line crosses a mark.
 | **File overhead:** 11 files and one of scratch | **409,987** |
 | Together | 548,864 |
 
-**The whole change, with 80,000 names that wait** *(measured size for the first line, else the design's arithmetic)*. This is the figure the second stop would need. It has no number, so nothing is judged.
+**The whole change, with 80,000 names that wait** *(measured size for the first line, else the design's arithmetic; `hyp2_real_sizes.py 2a`)*. This is the figure the second stop would need. It has no number, so nothing is judged.
 
 | The names that wait | MB | Whole rewrite | Two parts | Factor of the whole change |
 | --- | ---: | ---: | ---: | ---: |
@@ -117,7 +127,11 @@ No line crosses a mark.
 
 ### The crash mark
 
-A base that stays, one small part and its marks; an update, an update, a fold; the generation before is removed each time *(model, every state tried)*.
+A base that stays, one small part and its marks; an update, an update, a fold; the generation before is removed each time *(model, every state tried; `publish_order_model.py`)*.
+
+**The 0 in the judged rows cannot fail.** Where sums are checked, a state counts as open only if every file is the one `MANIFEST` was made with. Mixed means that one is not. No state can be both. With new names and no sums the name holds the number, so again none can. Only the last two rows could have shown anything else.
+
+*What the count does show:* if every file is bound by its sum and the reader checks it, no order of writes makes parts of two publishes open together. That is the design's assumption, not a result about it. The last two rows show that the model sees a mix where neither holds. *What it does not show:* that a reader does check. The crash oracle's fourth point, an older library that writes, could mix, and is not in the model.
 
 | Names of files | Reader checks sums | Order of writes | States | Opens | Of them mixed |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -132,9 +146,9 @@ A base that stays, one small part and its marks; an update, an update, a fold; t
 
 ## 2c. Not run
 
-As registered, "a script reads one built index [...] and counts the bytes of corrections and the time to apply them". This task may build, open and ask no index. Nothing was put in its place and nothing is judged.
+As registered, "a script reads one built index [...] and counts the bytes of corrections and the time to apply them". It was not run because this task's own text forbade to build or change an index and to ask an engine. That was the orchestrator's limit for the day, not the registration's. Nothing was judged in its place.
 
-**What 2a used instead** *(arithmetic, no verdict)*: the most that corrections can take by the recorded counts of words and list entries. With 20 % of the files removed at random:
+**What 2a used for its corrections** *(arithmetic, no verdict; `hyp2_real_sizes.py limit`)*: the most that corrections can take by the recorded counts of words and list entries. With 20 % of the files removed at random:
 
 | Library | Files | Different words | Upper limit, bytes | Lexical, bytes | Share |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -148,11 +162,11 @@ As registered, "a script reads one built index [...] and counts the bytes of cor
 
 The heavy tail's words are not on record. Its limit takes every three bytes of a word list for a word of its own, which is far too many *(reasoning)*. The registered worst case, the largest file 100 times, is not in this table. The 100 MB stage's words are those of its sister stage with two facts.
 
-**2a does not hang on it.** For the phone's factor to fall to 5, corrections would have to take 0.65 MB **at each update** on the mean: half of the base's word lists. All its words together take at most 0.05 MB *(arithmetic)*.
+**2a does not hang on it.** For the phone's factor to fall to 5, corrections would have to take 0.65 MB **at each update** on the mean: half of the base's word lists. All its words together take at most 0.05 MB *(arithmetic; `hyp2_real_sizes.py charge`)*.
 
 ## 2d. Folding by what has been paid
 
-1,700 files, judged *(model; phone, S6-T58)*. Mean MB a publish.
+1,700 files, judged *(model; phone, S6-T58; `hyp2_real_sizes.py 2d`)*. Mean MB a publish.
 
 | Load | Paid | Square root, k the load's mean | Square root, each publish's own k | d3's rule | Best single limit, found afterwards |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -171,11 +185,11 @@ The heavy tail's words are not on record. Its limit takes every three bytes of a
 
 **So the stop turns on what "k known" means,** and the page does not say. Before the run it was fixed that in such a case the stop is not judged (D7). Under the second reading the pass and the stop would both be met, and the page does not say which goes first (D10).
 
-At 400, 17,000 and 48,000 files the same two answers come out: no stop with the mean, a stop with each publish's own k (worse on two of three), and the pass mark met on both readings. The largest ratio there is 1.166, for the import at 48,000 files. Five other seeds at 1,700 files, against k the mean: steady one file −0.28 to −0.32 %; fifty files +0.00 to +0.05 %; bursts −13.0 to −16.9 %; import −2.4 to −2.5 %.
+At 400, 17,000 and 48,000 files the same two answers come out: no stop with the mean, a stop with each publish's own k (worse on two of three), and the pass mark met on both readings. The largest ratio there is 1.166, for the import at 48,000 files. Five other seeds at 1,700 files, against k the mean: steady one file −0.28 to −0.32 %; fifty files +0.00 to +0.05 %; bursts −13.0 to −16.9 %; import −2.4 to −2.5 %. Against each publish's own k: one file the same; fifty files +0.02 to +0.14 %; bursts +1.63 to +1.77 %; import +0.50 to +0.55 %. So on every seed the second reading says stop, and "worse" there means by any amount (D9).
 
 ## 2b. The order of writes
 
-One publish of seven sections *(model, every state tried)*. "No open works" is the harder reading: `MANIFEST` is damaged, or names a file that is not whole or not there.
+One publish of seven sections *(model, every state tried; `publish_order_model.py`)*. "No open works" is the harder reading: `MANIFEST` is damaged, or names a file that is not whole or not there.
 
 | Order of writes | The generation before | States | **No generation whole** | No open works |
 | --- | --- | ---: | ---: | ---: |
@@ -189,36 +203,53 @@ One publish of seven sections *(model, every state tried)*. "No open works" is t
 | Two barriers, as registered | kept | 32,769 | 0 | 0 |
 | Two barriers that order the bytes of files only | kept | 32,896 | 0 | 127 |
 
+**One barrier alone already meets the registered mark.** With either of the two, no state is left without a whole generation. Only the harder reading, an open that works, needs both when the generation before is removed.
+
 **Two publishes in a row,** two sections in place of seven:
 
 | Order of writes | `keep_generations` | States | No generation whole | No open works |
 | --- | --- | ---: | ---: | ---: |
 | Today's calls | 1 | 65,536 | 45,360 | 60,288 |
 | Two barriers | 1 | 164 | 0 | 0 |
-| **Today's calls** | **2, as the phone app has it** | 16,384 | **10,800** | 14,976 |
+| **Today's calls** | **2, as a host may ask** | 16,384 | **10,800** | 14,976 |
 | Two barriers | 2 | 68 | 0 | 0 |
 | A barrier before `MANIFEST` only | 2 | 102 | 0 | 0 |
 | Two barriers that order the bytes of files only | 2 | 508 | 108 | 276 |
 | Today's calls | none given: nothing is removed | 4,096 | 0 | 2,976 |
 | Two barriers | none given | 65 | 0 | 0 |
 
-**A share of states is not a chance.** The model counts what the rules allow and says nothing of how often a drive does it. `F_FULLFSYNC` at the same two points orders at least as much as a barrier, so its states are the same here; what it adds, that the bytes are stored, is no order.
+**A damaged generation left by an earlier power cut.** *Found by the task's tester, from reading the code and a model of its own. No engine was run.* A power cut can leave generation 1 with its names there and its bytes lost, while `MANIFEST` still names 0. The next publish takes number 2. The prune tells a whole generation by the **names** of its files. So with two generations kept it can keep the damaged 1 and remove the good 0. **One** publish from that start, two sections, `keep_generations` 2; the model here now has this start and gives the tester's counts *(model, added after the Test; `publish_order_model.py`)*:
+
+| Order of writes | States | No generation whole | No open works |
+| --- | ---: | ---: | ---: |
+| Today's calls | 256 | **180** | 220 |
+| Two barriers | 36 | **0** | 0 |
+| A barrier before `MANIFEST` only | 39 | 0 | 3 |
+| A barrier before the prune only | 67 | 0 | 31 |
+| Two barriers that order the bytes of files only | 60 | 18 | 24 |
+| Every sync is a barrier (Linux, by its documents) | 11 | 0 | 0 |
+
+It is followed on a built engine in a task of its own, S6-T95.
+
+**A share of states is not a chance of loss.** The model counts what the rules allow and says nothing of how often a drive does it. `F_FULLFSYNC` at the same two points orders at least as much as a barrier, so its states are the same here; what it adds, that the bytes are stored, is no order.
 
 ## A reading, apart from the figures
 
 *Everything from here on is what the author makes of the figures. No mark speaks in it.*
 
-**1. The first model said 30 times; with everything in, it is 10.** The page's first model gives 4.93 against 0.167 MB. Corrections are not what takes the rest: they cost 1 % of an update on the phone. **Files do.** Making, renaming and later removing eleven small files is three quarters of what one update is charged, by Apple's figures *(published)*, with the renames at their "up to". Were they about three times as dear as Apple says, the factor would fall to 5 *(model, run afterwards)*. So the number of files is worth more thought on a phone than their contents: seven sections in one file would save over half of it *(arithmetic)*.
+**1. The first model said 30 times; with everything in, it is 10.** The page's first model gives 4.93 against 0.167 MB. Corrections are not what takes the rest: they cost 1 % of an update on the phone. **Files do.** Making, renaming and later removing eleven small files is three quarters of what one update is charged, by Apple's figures *(published)*, with the renames at their "up to". Were they about three times as dear as Apple says, the factor would fall to 5 *(model, run afterwards; `hyp2_real_sizes.py charge`)*. So the number of files is worth more thought on a phone than their contents: seven sections in one file would save 52 % of it *(model, the same command)*.
 
-**2. Eight segments gain nothing on the phone.** Eight segments and two parts write 0.643 MB alike at 1,700 files. HYP-2's page guessed that the 0.07 MB between them was "near the overhead that the model leaves out". It was. At 400 files and at batches of fifty the gain is small in every shape.
+**2. Eight segments gain nothing at a phone's 1,700 files.** Eight segments and two parts write 0.643 MB alike there, one file a publish. HYP-2's page guessed that the 0.07 MB between them was "near the overhead that the model leaves out". It was. At 17,000 files and more, segments write less than two parts in some rows and more in others.
+
+Against the whole rewrite, **the gain at batches of fifty depends on the size.** Up to 1,700 files it is small in every shape, 1.0 to 3.8 times. At 17,000 files and more it is 10 to 36 times. On the ladder's 7,288 files it is 7 and 11. Single files at 400 files gain 3.4 and 3.6 times on the phone's shape and 11 and 18 on the heavy tail.
 
 **3. The gain is hidden until the names that wait are mended.** With one copy of them, the whole change is 1.8 times smaller and not 10. HYP-2 says so already; the figure is now there. The design's step 2, which takes them out of `MANIFEST`, and a short list of changes for them come first on a phone.
 
 **4. Which rule folds hardly matters, as long as it is not d3's.** At 1,700 files the rule by what was paid and the square root with each publish's own k are within 2 % of each other, and within 9 % at 48,000 and 17,000. Told only a mean k, the square root writes 20 % more in bursts than with each publish's own, and 68 % more at 48,000 files. The square root with the present publish's k needs no counter kept on disk.
 
-**5. A single publish hides a gap.** HYP-2's page reasons that `keep_generations` 2 leaves the last files there. That holds for one publish. For two in a row, with nothing in order, the older one may never have arrived whole while the one before it is already removed. The model finds such states; how far back a real drive reorders is not known here.
+**5. A single publish hides a gap.** HYP-2's page reasons that `keep_generations` 2 leaves the last files there. That holds for one publish **from a start where both are whole.** It fails in two ways, with nothing in order. For two publishes in a row, the older one may never have arrived whole while the one before it is already removed. And **one publish is enough** where an earlier power cut left a damaged generation: the prune counts it by its names and keeps it in place of the good one (the tester's finding). The model finds both. How far back a real drive reorders is not known here.
 
-**6. All of 2b hangs on renames.** If a barrier orders only the bytes of files, the bad states stay: `MANIFEST`'s new name can arrive before a section's. That is [VQ-342](../open-questions.md), and this model shows that it decides. With the generation before kept and a barrier before `MANIFEST`, the second barrier adds nothing in these runs.
+**6. All of 2b hangs on renames.** If a barrier orders only the bytes of files, the bad states stay: `MANIFEST`'s new name can arrive before a section's. That is [VQ-342](../open-questions.md), and this model shows that it decides. With the generation before kept and a barrier before `MANIFEST`, the second barrier adds nothing **from a clean start.** With a damaged generation left behind it does: without it 3 of 39 states do not open, with it none. Something is whole in either case. The registered pair of barriers gives 0 at every start tried.
 
 **What it means for [the design's steps](../design/incremental-updates.md#a-path-of-steps):**
 
@@ -227,11 +258,11 @@ One publish of seven sections *(model, every state tried)*. "No open works" is t
 | 1. A question over two parts | Nothing here speaks against it. It is also what 2a's open mark, equal answers, waits for |
 | 2. The form | The design waits for HYP-2's verdict. **There is none yet:** the factor is not in the way any more; equal answers are |
 | 3. The small part | Its writing holds at both stages. A fold rule can be the square root with the publish's own k |
-| 6. A third part | Three parts were not run. Up to eight segments, merged as drawn, gain nothing on a phone. At the ladder's stages they write more for single files and less for fifty |
+| 6. A third part | Three parts were not run. Up to eight segments, merged as drawn, gain nothing at a phone's 1,700 files. At the ladder's stages they write more for single files and less for fifty |
 
 ## Held against the design's model
 
-Both speak of two parts, one changed text, at the ladder's two stages. MB a change *(model)*.
+Both speak of two parts, one changed text, at the ladder's two stages. MB a change *(model; `hyp2_real_sizes.py design`)*.
 
 | | 100 MB | 1 GB |
 | --- | ---: | ---: |
@@ -252,12 +283,12 @@ For 100 files at once the design has a row and this registration has none: fifty
 
 ## Least certain
 
-- **Apple's charges for files,** taken from HYP-2's page and not read again. They are most of an update, and "up to 16 KB" is taken as 16.
+- **Apple's charges for files,** taken from HYP-2's page and not read again. They are most of an update, and "up to 16 KB" is taken as 16. **The true charge may be higher on the very devices it is for,** where a section file is renamed by a link and a removal: the factor would then be lower, 9.1 and not 10.0 if a link costs as much as a rename ([the table](#what-each-assumption-moves)). Apple's page is [Reducing disk writes](https://developer.apple.com/documentation/xcode/reducing-disk-writes); it was not opened for this task.
 - **A tiny part's word lists,** 1.5 times as dear: a guess of the design. At 3 times the factor is still 9.2.
 - **The heavy tail's sections and words** are not on record. Its split is borrowed from the ladder.
 - **Invented changes:** any file is as likely as another. A real phone may change the same few files, which is cheaper, or its largest, which is dearer.
 - **The loads of 2d are the author's.** The registration names three kinds and no size.
-- **The order model loses a file's bytes whole or not at all,** tries no failed sync and no older library (the crash oracle's fourth point), and takes the later of two renames onto one name as the one that stands.
+- **The order model loses a file's bytes whole or not at all,** tries no failed sync and no older library (the crash oracle's fourth point), and takes the later of two renames onto one name as the one that stands. A damaged generation left behind is in it since the Test, for one publish and two sections.
 
 ## To run it again
 
@@ -265,5 +296,7 @@ For 100 files at once the design has a row and this registration has none: fifty
 python3 scripts/research/hyp2_real_sizes.py 2a        # 12 s
 python3 scripts/research/hyp2_real_sizes.py 2d        # 35 s
 python3 scripts/research/hyp2_real_sizes.py limit
+python3 scripts/research/hyp2_real_sizes.py design    # added after the Test
+python3 scripts/research/hyp2_real_sizes.py charge    # added after the Test
 python3 scripts/research/publish_order_model.py       # 52 s
 ```

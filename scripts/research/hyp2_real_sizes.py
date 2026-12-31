@@ -9,9 +9,13 @@ arithmetic on an invented stream of changes. No figure it prints is a measuremen
 The stream, the fold and the seed are those of delta_model.py, which this program does not change.
 The merges of eight segments are those of update_cost_model.Segments.
 
-    python3 scripts/research/hyp2_real_sizes.py 2a        about a minute
-    python3 scripts/research/hyp2_real_sizes.py 2d        a few minutes
+    python3 scripts/research/hyp2_real_sizes.py 2a        12 seconds
+    python3 scripts/research/hyp2_real_sizes.py 2d        35 seconds
     python3 scripts/research/hyp2_real_sizes.py limit     the corrections' upper limit at 20 % removed
+    python3 scripts/research/hyp2_real_sizes.py design    beside the design's model
+    python3 scripts/research/hyp2_real_sizes.py charge    what the charge for files does to 2a's factor
+
+`design` and `charge` were added after the steps were judged. No mark uses them.
 """
 
 from __future__ import annotations
@@ -116,6 +120,7 @@ class Terms:
     renamed: int = 16 * KIB
     removed: int = 8 * KIB
     block: int = 4 * KIB
+    linked: int = 0                 # more for a section file's name, where a rename is a link and a removal
     sections: tuple = SECTIONS
 
 
@@ -148,9 +153,11 @@ class Cost:
         self.library, self.terms = library, terms
         self.held = {}
 
-    def on_disk(self, files, scratch=0):
+    def on_disk(self, files, scratch=0, control=0):
+        """`control`: how many of the files are control files, which are renamed over the old ones and not linked."""
         t = self.terms
         total = sum(math.ceil(size / t.block) * t.block + t.made + t.renamed + t.removed for size in files)
+        total += t.linked * (len(files) - control)
         if scratch:
             total += math.ceil(scratch / t.block) * t.block + t.made + t.removed
         return total
@@ -180,7 +187,7 @@ class Cost:
             factor = self.terms.small_lexical
             files = self.part(weight, factor) + ([self.marks(dead)] if dead else [])
             self.held[key] = self.on_disk(files + self.control(2, 1 if dead else 0),
-                                          0 if first else self.lexical_scratch(weight, factor))
+                                          0 if first else self.lexical_scratch(weight, factor), 3)
         return self.held[key]
 
     def whole(self):
@@ -188,7 +195,7 @@ class Cost:
         if "whole" not in self.held:
             l = self.library
             files = [l.sections[s] for s in self.terms.sections if s not in KEPT_BY_B2]
-            self.held["whole"] = self.on_disk(files + self.control(1, 0), self.terms.scratch * l.sections["lexical"])
+            self.held["whole"] = self.on_disk(files + self.control(1, 0), self.terms.scratch * l.sections["lexical"], 3)
         return self.held["whole"]
 
 
@@ -338,7 +345,7 @@ def segments(files, changed, publishes, cost, seed=1, weights=None):
             factor = 1 if len(merged) > files / 2 else cost.terms.small_lexical
             bytes_ += cost.on_disk(cost.part(weight, factor), cost.lexical_scratch(weight, factor))
         lists = sum(len(run.live[s]) < run.slots[s] for s in run.slots)
-        total += bytes_ + cost.on_disk(parts + cost.control(len(run.slots), lists))
+        total += bytes_ + cost.on_disk(parts + cost.control(len(run.slots), lists), control=3)
         counted += len(run.slots)
     return total / publishes, counted / publishes
 
@@ -365,6 +372,14 @@ def mb(value):
     return f"{value / 1e6:,.3f}"
 
 
+def judged_2a():
+    """The judged run: (library, bytes counted, whole, two parts without corrections, two parts at their limit)."""
+    for library in (phone(1_700), GENERATED_PHONE, heavy(1_700)):
+        for only in (SECTIONS, NARROW):
+            (cost, a), (_, b) = (cell(library, 1, replace(t, sections=only)) for t in (replace(JUDGED, corrections=False), JUDGED))
+            yield library, only, cost.whole(), a.mean, b.mean
+
+
 def step_2a():
     judged = (phone(1_700), GENERATED_PHONE, heavy(1_700))
     limit, bare = JUDGED, replace(JUDGED, corrections=False)
@@ -372,11 +387,10 @@ def step_2a():
     print("| Data | Bytes counted | Whole | Two parts, no corrections | Two parts, corrections at their limit | Factor, none | Factor, at the limit |")
     print("| --- | --- | ---: | ---: | ---: | ---: | ---: |")
     wide, narrow = [], []
-    for library in judged:
-        for label, only, into in (("all sections", SECTIONS, wide), ("documents and lexical", NARROW, narrow)):
-            (cost, a), (_, b) = (cell(library, 1, replace(t, sections=only)) for t in (bare, limit))
-            into += [cost.whole() / a.mean, cost.whole() / b.mean]
-            print(f"| {library.name} | {label} | {mb(cost.whole())} | {mb(a.mean)} | {mb(b.mean)} | {into[-2]:.1f} | {into[-1]:.1f} |", flush=True)
+    for library, only, whole, a, b in judged_2a():
+        label, into = ("all sections", wide) if only == SECTIONS else ("documents and lexical", narrow)
+        into += [whole / a, whole / b]
+        print(f"| {library.name} | {label} | {mb(whole)} | {mb(a)} | {mb(b)} | {into[-2]:.1f} | {into[-1]:.1f} |", flush=True)
     print(f"\nby all sections: {verdict(wide)}; by documents and lexical: {verdict(narrow)}; together: {verdict(wide + narrow)}")
 
     print("\n## 2a, beside it: all registered sizes and batches, corrections at their limit\n")
@@ -469,18 +483,18 @@ def step_2d():
     for files in (1_700, 400, 17_000, 48_000):
         rows = compare(files)
         print(f"\n## 2d, {files:,} files{', judged' if files == 1_700 else ''}. Mean MB a publish (folds)\n")
-        print("| Load | Paid | Square root, k known | Square root, each publish's k | d3's rule | Best limit found afterwards | Paid over the better named rule | Paid over the best limit | Paid less square root |")
-        print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+        print("| Load | Paid | Square root, k known | Square root, each publish's k | d3's rule | Best limit found afterwards | Paid over the better named rule | Paid over the best limit | Paid less square root | Paid less the same, own k |")
+        print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
         for name, r in rows.items():
             p, s, o, d, b = (r[k] for k in ("paid", "square root", "own square root", "d3", "best limit"))
             print(f"| {name} | " + " | ".join(f"{mb(x.mean)} ({x.folds:,})" for x in (p, s, o, d))
-                  + f" | {mb(b.mean)} at {r['limit']:,} | {p.mean / min(s.mean, d.mean):.3f} | {p.mean / b.mean:.3f} | {100 * (p.mean / s.mean - 1):+.2f} % |", flush=True)
+                  + f" | {mb(b.mean)} at {r['limit']:,} | {p.mean / min(s.mean, d.mean):.3f} | {p.mean / b.mean:.3f} | {100 * (p.mean / s.mean - 1):+.2f} % | {100 * (p.mean / o.mean - 1):+.2f} % |", flush=True)
         print("\nwithin 1.5 times, named rules: %s; within 1.5 times, best limit: %s; worse on two of three, k the mean: %s; k each publish's: %s" % judge_2d(rows), flush=True)
-    print("\n## 2d, 1,700 files, other seeds: paid less square root (k the mean), per cent\n")
+    print("\n## 2d, 1,700 files, other seeds: paid less square root, k the mean / each publish's own, per cent\n")
     print("| Seed | " + " | ".join(loads(1_700)) + " |\n| --- |" + " ---: |" * 4)
     for seed in range(1, 7):
         rows = compare(1_700, seed=seed, hindsight=False)
-        print(f"| {seed} | " + " | ".join(f"{100 * (r['paid'].mean / r['square root'].mean - 1):+.2f}" for r in rows.values()) + " |", flush=True)
+        print(f"| {seed} | " + " | ".join(" / ".join(f"{100 * (r['paid'].mean / r[k].mean - 1):+.2f}" for k in ("square root", "own square root")) for r in rows.values()) + " |", flush=True)
 
 
 def limit_table():
@@ -491,10 +505,72 @@ def limit_table():
         print(f"| {l.name} | {l.files:,} | {l.terms:,} | {most:,.0f} | {l.sections['lexical']:,.0f} | {100 * most / l.sections['lexical']:.1f} % |")
 
 
+# --- Beside the judged steps: no mark uses these ----------------------------------------
+
+def beside_the_design():
+    print("## Two parts, one changed text a publish, MB. The design's model and this one\n")
+    print("| | " + " | ".join(l.name for l in LADDER) + " |\n| --- | ---: | ---: |")
+    drawn = [sizes.two(stage, "one file's text changed").written for stage in (sizes.HUNDRED_MB, sizes.ONE_GB)]
+    print("| the design | " + " | ".join(map(mb, drawn)) + " |")
+    rows = {label: [cell(l, 1, terms)[1].mean for l in LADDER] for label, terms in (
+        ("no file overhead, no corrections", replace(JUDGED, corrections=False, **NO_OVERHEAD)),
+        ("and file overhead", replace(JUDGED, corrections=False)), ("and corrections at their limit", JUDGED))}
+    for label, row in rows.items():
+        print(f"| {label} | " + " | ".join(map(mb, row)) + " |")
+    bare, files, all_ = rows.values()
+    print("| file overhead alone | " + " | ".join(mb(b - a) for a, b in zip(bare, files)) + " |")
+    print("| corrections alone | " + " | ".join(f"{mb(b - a)} ({100 * (b / a - 1):.1f} %)" for a, b in zip(files, all_)) + " |")
+    print("| marks, a bit a passage | " + " | ".join(mb(Cost(l).marks(0)) for l in LADDER) + " |")
+
+
+def factor_at(times, linked=0, library=None):
+    """2a's factor with every charge for a file `times` as dear, and `linked` bytes more for a section file's name."""
+    terms = replace(JUDGED, linked=int(linked * times), **{k: int(getattr(JUDGED, k) * times) for k in ("made", "renamed", "removed")})
+    cost, r = cell(library or phone(1_700), 1, terms)
+    return cost.whole() / r.mean
+
+
+def meets(mark, linked=0):
+    """How many times as dear the charges must be for the phone's factor to fall to the mark."""
+    low, high = 1, 64
+    while high - low > .005:
+        middle = (low + high) / 2
+        low, high = (middle, high) if factor_at(middle, linked) > mark else (low, middle)
+    return high
+
+
+# On Apple systems a section file's rename is a hard link and then a removal. What Apple counts for a link was not found.
+LINKS = (("one rename, as judged", 0), ("a link as dear as a new file, then a removal", JUDGED.made + JUDGED.removed - JUDGED.renamed),
+         ("a link as dear as a rename, then a removal", JUDGED.removed))
+
+
+def charge_table():
+    judged = (phone(1_700), GENERATED_PHONE, heavy(1_700))
+    print("## 2a's factor and the charge for files: 1,700 files, one file a publish, corrections at their limit\n")
+    print("| A section file's name is charged as | " + " | ".join(l.name for l in judged) + f" | The phone's factor meets {PASS} at | meets {STOP} at |\n| --- |" + " ---: |" * 5)
+    for label, linked in LINKS:
+        print(f"| {label} | " + " | ".join(f"{factor_at(1, linked, l):.1f}" for l in judged)
+              + f" | {meets(PASS, linked):.1f} times the charge | {meets(STOP, linked):.1f} times |", flush=True)
+    print("\nthe phone's factor at 3 and 3.5 times the charge, one rename: %.2f and %.2f" % (factor_at(3), factor_at(3.5)))
+
+    c = Cost(phone(1_700))
+    part, factor = c.part(30, c.terms.small_lexical), c.terms.small_lexical
+    rest, scratch = [c.marks(30), *c.control(2, 1)], c.lexical_scratch(30, factor)
+
+    def overhead(files):
+        return c.on_disk(files + rest, scratch, 3) - sum(files + rest) - scratch
+    seven, one = overhead(part), overhead([sum(part)])
+    print(f"\none update, 30 files in the small part, the phone's shape: file overhead {seven:,.0f} bytes of {c.update(30, 30, False):,.0f}"
+          f" ({100 * seven / c.update(30, 30, False):.0f} %);\nwith the seven sections in one file {one:,.0f}: {100 * (1 - one / seven):.0f} % less")
+    cost, r = cell(phone(1_700), 1, replace(JUDGED, corrections=False))
+    print(f"\nroom for corrections until the phone's factor is {PASS}: {cost.whole() / PASS - r.mean:,.0f} bytes a publish on the mean; "
+          f"all its words at once take at most {corrections_limit(cost.library, 1_700):,}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=("2a", "2d", "limit"))
-    {"2a": step_2a, "2d": step_2d, "limit": limit_table}[parser.parse_args(argv).step]()
+    parser.add_argument("step", choices=("2a", "2d", "limit", "design", "charge"))
+    {"2a": step_2a, "2d": step_2d, "limit": limit_table, "design": beside_the_design, "charge": charge_table}[parser.parse_args(argv).step]()
 
 
 if __name__ == "__main__":

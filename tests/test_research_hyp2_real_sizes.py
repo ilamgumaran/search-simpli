@@ -148,7 +148,7 @@ class Streams(unittest.TestCase):
             def control(self, parts, lists):
                 return []
 
-            def on_disk(self, files, scratch=0):
+            def on_disk(self, files, scratch=0, control=0):
                 return sum(files)
         mean, _, counted, _ = old.segments(400, 1, 2_000)
         mine, parts = model.segments(400, 1, 2_000, Old())
@@ -194,6 +194,65 @@ class Sizes(unittest.TestCase):
         library = model.heavy(400)
         self.assertEqual(library.files, 398)
         self.assertAlmostEqual(sum(library.weights), 398)
+
+
+class TheJudgedRun(unittest.TestCase):
+    """The values the judged runs stood on. A change of any of them is another run."""
+
+    def test_what_is_counted(self):
+        t = model.JUDGED
+        self.assertEqual((t.corrections, t.small_lexical, t.fixed, t.linked, t.sections), (True, 1.5, 1_024, 0, model.SECTIONS))
+        self.assertEqual((t.made, t.renamed, t.removed, t.block), (8_192, 16_384, 8_192, 4_096))
+        self.assertAlmostEqual(t.scratch, model.sizes.SCRATCH_OF_LEXICAL)
+        self.assertEqual((len(model.SECTIONS), model.NARROW, model.PASS, model.STOP), (7, ("documents", "lexical"), 5, 3))
+
+    def test_words_and_entries(self):
+        phone = model.phone(1_700)
+        self.assertEqual((phone.terms, model.GENERATED_PHONE.terms), (17_304, 3_115))
+        self.assertAlmostEqual(phone.entries_a_file, 134.35, places=2)      # S6-T58, 80,000 files; 134.23 at 1,700
+        self.assertAlmostEqual(model.GENERATED_PHONE.entries_a_file, 217.34, places=2)
+        self.assertEqual(model.corrections_limit(phone, 58), 7_793 * 2 + 17_304 // 128 + 17_304 // 128 ** 2)
+
+    def test_the_table_of_2a(self):
+        # The two phone shapes over all sections agree with the tester's second way: 9.99 and 11.03, 10.08 and 11.09.
+        rows = list(model.judged_2a())
+        self.assertEqual([(l.files, only) for l, only, *_ in rows],
+                         [(n, only) for n in (1_700, 1_700, 1_698) for only in (model.SECTIONS, model.NARROW)])
+        self.assertEqual([(round(whole / bare, 1), round(whole / limit, 1)) for _, _, whole, bare, limit in rows],
+                         [(10.1, 10.0), (13.1, 12.9), (11.1, 11.0), (14.2, 14.1), (23.3, 20.4), (24.1, 21.0)])
+
+    def test_the_heavy_tails_files_weigh_by_their_size(self):
+        library = model.heavy(1_700)
+        maker = model._load("gen_heavy_tail_corpus", model.HERE.parent)
+        text = [size for _, size, _, _ in maker.build_plan(1_700) if size <= maker.CAP]
+        self.assertEqual(len(library.weights), len(text))
+        self.assertAlmostEqual(max(library.weights), max(text) * len(text) / sum(text))
+        _, r = model.cell(library, 50)
+        self.assertAlmostEqual(r.largest / 1e6, 153.203, places=3)      # over a whole rewrite: only a large file does that
+
+    def test_the_mean_k_told_to_the_square_root_is_the_streams(self):
+        for name, (stream, mean) in model.loads(1_700).items():
+            sizes = [len(changes) for changes in stream(1)]
+            self.assertAlmostEqual(sum(sizes) / len(sizes), mean, msg=name)
+
+    def test_the_table_of_2d(self):
+        rows = model.compare(1_700, hindsight=False)
+        self.assertEqual([[round(r[k].mean / 1e6, 3) for k in ("paid", "square root", "own square root", "d3")] for r in rows.values()],
+                         [[.641, .643, .643, 2.920], [1.912, 1.911, 1.911, 3.092], [.768, .909, .755, 2.863], [.693, .710, .689, 2.318]])
+
+
+class BesideTheSteps(unittest.TestCase):
+    def test_a_link_is_charged_for_section_files_only(self):
+        # Seven sections and the marks are linked; MANIFEST, its copy and the pointer are renamed over the old ones.
+        plain, linked = (model.Cost(TINY, replace(BY_HAND, linked=x)) for x in (0, 1))
+        self.assertAlmostEqual(linked.update(2, 2, False) - plain.update(2, 2, False), 8)
+        self.assertAlmostEqual(linked.whole() - plain.whole(), 6)
+
+    def test_where_the_factor_meets_a_mark(self):
+        self.assertGreater(model.factor_at(3), 5)
+        self.assertLess(model.factor_at(3.1), 5)
+        self.assertAlmostEqual(model.meets(5), 3.04, delta=.02)
+        self.assertLess(model.factor_at(1, model.JUDGED.removed), model.factor_at(1))
 
 
 if __name__ == "__main__":
