@@ -5,6 +5,7 @@ One folder is one set. A set is invented texts, questions about them, and for ea
 | Set | What for | State |
 | --- | --- | --- |
 | [set-1](set-1/README.md) | A trial of how passages are ordered | Brief written. No text and no question exists yet |
+| C0, the shared held-out set | Several trials on the evidence handed over for a question | [The rules for a case](c0-rules-for-a-case.md) are written. No text and no question exists yet |
 
 The project's older judged sets lie in `fixtures/` and stay there.
 

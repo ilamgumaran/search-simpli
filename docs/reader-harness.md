@@ -27,7 +27,7 @@ The code is in [`scripts/reader/`](../scripts/reader/), Python's standard librar
 
 These leave nothing in the checkout.
 
-**What it takes.** On an Apple M5 Pro with 48 GiB (macOS 26.6.2, shared with other work) a try took about two and a half minutes, the engine's build not counted, and left about 49 MB under `READER_ROOT`. Another machine will differ.
+**What it takes.** On an Apple M5 Pro with 48 GiB (macOS 26.6.2, shared with other work) a try with the model first registered took about two and a half minutes, the engine's build not counted, and left about 49 MB under `READER_ROOT`. Another machine will differ.
 
 `--port` picks another loopback port than 18471. The harness starts the runtime and stops it after each pass. It stops it also when a run fails, and on `SIGINT`, `SIGTERM` and `SIGHUP`. **`SIGQUIT` and `SIGKILL` end the harness at once and leave the runtime running:** end it by hand. It refuses a port on which something already listens.
 
