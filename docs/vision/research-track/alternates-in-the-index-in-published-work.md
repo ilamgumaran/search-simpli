@@ -97,6 +97,8 @@ So size alone does not rule it out. Our index also holds the texts, which the pu
 
 ## The ways side by side
 
+The last two columns are *reasoning*: no source measures them.
+
 | Way | Index after | Cost to index a passage | Model on the device | A changed text | A changed model or list |
 | --- | --- | --- | --- | --- | --- |
 | **Written questions, appended** | 1.6 to 2.0 times *(arithmetic)*; 1.3 filtered | 8 ms for 5 questions, 52 ms for 40, on a large graphics card; the filter 6 to 35 ms more *(arithmetic)* | Yes, a writing model, or the work is done elsewhere | Its passages written again | Every passage again |
