@@ -11,4 +11,4 @@ The project's own registrations lie in [the research track](../../../../docs/vis
 | [trial-r.md](trial-r.md) | Should newer files get a small push? |
 | [trial-s.md](trial-s.md) | Should long files weigh less? |
 
-**If you are asked to judge them, read only the four.** What is wrong with which is kept elsewhere, for the judges.
+**For whoever starts the session:** hand over the four files alone, in a session of its own, without this page and without the rest of the repository. The research agenda names the kinds of fault. What is wrong with which is kept elsewhere, for the judges.

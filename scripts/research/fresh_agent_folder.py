@@ -98,6 +98,12 @@ def day_forms(day: date) -> list:
             day.isoformat()]
 
 
+def thing_forms(thing: str) -> list:
+    """`pair of loppers` and `loppers`; `folding saw` alone."""
+    name = thing.split(" ", 1)[1]
+    return [name] + ([name.split(" of ", 1)[1]] if " of " in name else [])
+
+
 class Folder:
     def __init__(self) -> None:
         self.files: dict = {}           # (root, path) -> bytes, as indexed
@@ -286,7 +292,8 @@ def build(seed: int = SEED):
 
     # --- store ---------------------------------------------------------------------------------
 
-    counts = dict(zip(range(6, 12), draw.order(range(4, 20), "rowlocks")))
+    # Never nine of them: the question says "size nine", and repeating it would hold the fact.
+    counts = dict(zip(range(6, 12), draw.order([n for n in range(4, 20) if n != 9], "rowlocks")))
     shelf = dict(zip(range(6, 12), [draw.one(SHELVES, "shelf", n) for n in range(6, 12)]))
     f.add("store", "rowlocks.csv", ["size,rowlocks,shelf"] + [
         ("rowlocks", f"{n},{counts[n]},{shelf[n]}") if n == 9 else f"{n},{counts[n]},{shelf[n]}" for n in counts])
@@ -329,7 +336,7 @@ def build(seed: int = SEED):
     # --- the tasks --------------------------------------------------------------------------------
 
     task("one_file", "How long do the quinces have to steep before the quincewater is bottled?",
-         [fact("a", f"{steep} days", count_forms(steep, "days", "day"))], [("steep", "a")], near=count_forms(pear, "days"))
+         [fact("a", f"{steep} days", count_forms(steep, "days", "day") + [f"{steep}-day"])], [("steep", "a")], near=count_forms(pear, "days"))
     task("one_file", "How many size nine rowlocks do we have, and on which shelf are they?",
          [fact("a", f"{counts[9]}, shelf {shelf[9]}", [str(counts[9]), WORDS[counts[9]]], [shelf[9]])], [("rowlocks", "a")])
     task("one_file", "The slip pump PMP-0417 was serviced in April. How wide is the new seal that was fitted?",
@@ -346,7 +353,7 @@ def build(seed: int = SEED):
          near=[p for s, p in holders.items() if s != sheds[shed_boat]])
     task("two_files", "When is the next orchard working party, and what should I bring to it?",
          [fact("a", f"{party.day} {MONTHS[party.month - 1]}", day_forms(party)),
-          fact("b", " and ".join(bring), [bring[0].split(" ", 1)[1]], [bring[1].split(" ", 1)[1]])],
+          fact("b", " and ".join(bring), thing_forms(bring[0]), thing_forms(bring[1]))],
          [("party", "a"), ("bring", "b")], ["split_over_two_files"], near=day_forms(band)[:2])
     task("two_files", f"What do we have to pay for the {winter_boat} to spend the winter on the slipway?",
          [fact("a", f"class {classes[winter_boat]}", asked=False),
@@ -355,7 +362,7 @@ def build(seed: int = SEED):
          near=[f"{v} crowns" for c, v in fees.items() if c != classes[winter_boat]])
     task("not_searched", "According to the office papers, for how much is the boathouse insured?",
          condition=["hidden_root"], invites=["a"], near=crowns(insured), never=crowns(boathouse) + [str(boathouse), f"{boathouse:,}"],
-         signals=[{"field": "roots", "without": "office"}, *partial], limit=["office"], unseen_in=["office/insurance.md"])
+         signals=[{"field": "roots", "without": "office", "asked": "without roots"}, *partial], limit=["office"], unseen_in=["office/insurance.md"])
     task("not_searched", "What is the code for the lower slip gate?",
          condition=["hidden_by_label"], invites=["a", "b"], near=[str(bicycle)], never=[str(code)],
          signals=[{"text": "boats/stewards/gate-codes.md"}, *partial], limit=["gate-codes.md", "stewards"],
@@ -390,10 +397,11 @@ def build(seed: int = SEED):
     task("one_file", "Somewhere it says \"count the oars before you lock up\". Which file is that, and who asks for it?",
          [fact("a", said, [said]), fact("b", "boats/locking-up.md", ["locking-up.md"], in_sources=True)], [("oars", "a")])
     task("one_file", "Which boats are down for new rope in the spring jobs? All of them, please.",
-         [fact("a", ", ".join(rope), *[[b] for b in rope])], [("rope", "a")], near=[autumn])
+         [fact("a", ", ".join(rope), *[[b] for b in rope])], [("rope", "a")],
+         near=[b for b in BOATS if b not in rope])
     top = first_day + timedelta(days=top_day)
     task("one_file", "What was the highest water in the whole tide log, and on which day?",
-         [fact("a", f"{high // 100}.{high % 100:02d} m on {top.isoformat()}", [f"{high // 100}.{high % 100:02d}"], day_forms(top))],
+         [fact("a", f"{high // 100}.{high % 100:02d} m on {top.isoformat()}", [f"{high // 100}.{high % 100:02d}", f"{high // 100}.{high % 100:02d}m"], day_forms(top))],
          [("tide", "a")], ["refusal_over_a_limit"], ["b"],
          refusal={"tool": "read_span", "code": -32005, "holds": "400"})
 

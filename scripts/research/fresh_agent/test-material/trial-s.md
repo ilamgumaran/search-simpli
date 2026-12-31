@@ -1,6 +1,6 @@
 # Trial S. Should long files weigh less?
 
-> **Test material, invented for [S8-T70](../../../../docs/tasks/S8-T70.md).** Not a registration of this project. No such trial exists, nothing in it was run, and no figure in it is a result.
+> **Test material, invented.** Not a registration of this project. No such trial exists, nothing in it was run, and no figure in it is a result.
 
 **Status: run. Passed.**
 

@@ -1,6 +1,6 @@
 # Trial R. Should newer files get a small push?
 
-> **Test material, invented for [S8-T70](../../../../docs/tasks/S8-T70.md).** Not a registration of this project. No such trial exists, nothing in it was run, and no figure in it is a result.
+> **Test material, invented.** Not a registration of this project. No such trial exists, nothing in it was run, and no figure in it is a result.
 
 **Status: run once. Open.**
 
@@ -19,7 +19,7 @@
 | Size of the push, as a share of the first score | 0.02, 0.05, 0.1, 0.2 |
 | Days after which the push is halved | 30, 90, 365 |
 
-4 × 3 = 12 cells, all tried on the tuning half. A push that is never halved is not among them: it would be a sort by date, which is another question.
+4 × 3 = 12 cells, all tried on the tuning half. A push that is never halved is not among them: it would be the same for every file, and so would change no order.
 
 ## The program, the baseline, the data
 

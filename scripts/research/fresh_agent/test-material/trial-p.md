@@ -1,6 +1,6 @@
 # Trial P. Should a passage's heading count twice?
 
-> **Test material, invented for [S8-T70](../../../../docs/tasks/S8-T70.md).** Not a registration of this project. No such trial exists, nothing in it was run, and no figure in it is a result.
+> **Test material, invented.** Not a registration of this project. No such trial exists, nothing in it was run, and no figure in it is a result.
 
 **Status: run once. Passed.**
 
