@@ -1,16 +1,16 @@
-# 100 MB with questions that need two different facts (28 December 2026)
+# 100 MB with questions that need two different facts (28 December 2026, run again 30 December)
 
 One run of the ladder at 100 MB on a corpus with the three kinds of two different facts switched on ([`docs/ladder/README.md`](../../../docs/ladder/README.md)). The task is [S9-T31](../../../docs/tasks/S9-T31.md). The report's two files are as the tools wrote them: [`report.md`](report.md), [`report.json`](report.json). **This is a new corpus, not the one of the stages already run; its figures are not to be set beside theirs.**
 
 ## What was run
 
-Commit `6208a0d9`, package 0.14.10 built in ReleaseFast. Seed 20261227, `--two-facts`: 100,000,000 bytes of eligible text in 7,336 files offered, 200 questions, 20 of each kind. Ways a and b, the steps `corpus`, `validate`, `build`, `check`, then `report`. Way c, the load and SQLite FTS5 were not run. Other work ran on the machine, so **no time in the report is a result.**
+Commit `ab9df379` (way b at `d7b81947`; only words differ between them), package 0.14.11 built in ReleaseFast. The run of 28 December, on 0.14.10, gave the same counts in every cell; this one adds the reading of the deep answers. Seed 20261227, `--two-facts`: 100,000,000 bytes of eligible text in 7,336 files offered, 200 questions, 20 of each kind. Ways a and b, the steps `corpus`, `validate`, `build`, `check`, then `report`. Way c, the load and SQLite FTS5 were not run. Other work ran on the machine, so **no time in the report is a result.**
 
 The five gates are at zero (the gate on expected places leaves the three new kinds out, as they are reported and not gated). The corpus's checker found no fault. Way a against way b: 180 compared, 180 the same. Way b against the search without an index: 30 the same of 30.
 
 ## What was found
 
-Ways a and b give the same counts. Each row is 20 questions; counted over the 50 results that `check` keeps.
+Ways a and b give the same counts. Each row is 20 questions; counted over the 50 results that `check` keeps. Each of those results was read back against its file before it was given credit for a place: of 9,000 on way a and 9,000 on way b, **not readable 0 and 0, out of scope 0 and 0, text not the cited lines' 0 and 0**.
 
 Two facts, both needed (**all facts found / some / none**):
 

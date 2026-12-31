@@ -1,7 +1,7 @@
 {
  "binaries": {
-  "library_sha256": "89a1da66bdcea71603ff4422ef183539c17f6597471a9bf5651e9ff1d9a79097",
-  "searchd_sha256": "cb4d3b959c712d9ee01e665d9aae0b71ca4a06ecded56fadf40f675281a6e318"
+  "library_sha256": "00a425d5a53a67e16c2c702e13bf87f5273e916a2ba8c61b054cf68fb0f81155",
+  "searchd_sha256": "d3e680c832072fdbafbddddcc5caf3711e62d4371952b14a20d45b6e7f321082"
  },
  "builds": [
   {
@@ -14,7 +14,7 @@
     "written_bytes": 371297152
    },
    "forecast_too_small": [],
-   "highest_footprint_bytes": 993068448,
+   "highest_footprint_bytes": 992626056,
    "indexed_files": 7331,
    "labelled_by_name": 20,
    "left_out": {
@@ -37,7 +37,7 @@
    "rows": [
     {
      "batch": 1,
-     "cpu_seconds": 3.315123625,
+     "cpu_seconds": 3.307920833333333,
      "files": 7331,
      "folder_peak_bytes": 189894391,
      "generation": 1,
@@ -45,24 +45,24 @@
      "new_indexed_bytes": 100000000,
      "offered_bytes": 110492488,
      "passages": 100775,
-     "peak_footprint_bytes": 993068448,
+     "peak_footprint_bytes": 992626056,
      "pruned_bytes": 0,
      "pruned_files": 0,
      "request_bytes": 148209355,
      "scratch_peak_bytes": 0,
-     "seconds": 3.3329834579999997,
-     "written_counted_bytes": 190013440,
+     "seconds": 3.333487459,
+     "written_counted_bytes": 190054400,
      "written_listing_bytes": 189894391,
      "written_system_device_bytes": 189915136,
-     "written_system_logical_bytes": 190013440
+     "written_system_logical_bytes": 190054400
     }
    ],
-   "run": "a",
+   "run": "a-mends",
    "status": "done",
    "stopped": null,
    "under_16_gib": true,
    "way": "a",
-   "written_total_bytes": 190013440
+   "written_total_bytes": 190054400
   },
   {
    "arguments": [
@@ -79,7 +79,7 @@
     "written_bytes": 371297152
    },
    "forecast_too_small": [],
-   "highest_footprint_bytes": 627262472,
+   "highest_footprint_bytes": 627246064,
    "indexed_files": 7331,
    "left_out": {
     "controls/cannot-be-read.txt": "unreadable",
@@ -97,7 +97,7 @@
    "reason": "",
    "reasons_call": {
     "batch": 0,
-    "cpu_seconds": 0.19864320833333332,
+    "cpu_seconds": 0.25294325,
     "files": 7331,
     "folder_peak_bytes": 189885117,
     "generation": 1,
@@ -111,7 +111,7 @@
     "published": false,
     "request_bytes": null,
     "scratch_peak_bytes": 0,
-    "seconds": 0.20051320899999991,
+    "seconds": 0.25510679199999986,
     "written_counted_bytes": 16384,
     "written_listing_bytes": 0,
     "written_system_device_bytes": 0,
@@ -121,7 +121,7 @@
    "rows": [
     {
      "batch": 1,
-     "cpu_seconds": 2.501881,
+     "cpu_seconds": 2.4925060833333332,
      "files": 7331,
      "folder_peak_bytes": 189885117,
      "generation": 1,
@@ -129,24 +129,24 @@
      "new_indexed_bytes": 100000000,
      "offered_bytes": 110492488,
      "passages": 100775,
-     "peak_footprint_bytes": 627262472,
+     "peak_footprint_bytes": 627246064,
      "pruned_bytes": 0,
      "pruned_files": 0,
      "request_bytes": null,
-     "scratch_peak_bytes": 2145149,
-     "seconds": 2.514208708,
-     "written_counted_bytes": 190038016,
+     "scratch_peak_bytes": 0,
+     "seconds": 2.520959542,
+     "written_counted_bytes": 190066688,
      "written_listing_bytes": 189885117,
      "written_system_device_bytes": 189906944,
-     "written_system_logical_bytes": 190038016
+     "written_system_logical_bytes": 190066688
     }
    ],
-   "run": "b",
+   "run": "b-mends",
    "status": "done",
    "stopped": null,
    "under_16_gib": true,
    "way": "b",
-   "written_total_bytes": 190054400
+   "written_total_bytes": 190083072
   }
  ],
  "commands": [
@@ -156,10 +156,10 @@
   "python3 scripts/ladder/harness_stage.py check --root LADDER_ROOT --run RUN",
   "python3 scripts/ladder/harness_stage.py load --root LADDER_ROOT --run RUN",
   "python3 scripts/ladder/harness_stage.py control --root LADDER_ROOT --run RUN",
-  "python3 scripts/ladder/harness_stage.py report --root LADDER_ROOT --run a --with b",
+  "python3 scripts/ladder/harness_stage.py report --root LADDER_ROOT --run a-mends --with b-mends",
   "way b: searchd index CORPUS --out INDEX --max-total-bytes 117065688 --keep-generations 2 --filename-index"
  ],
- "commit": "6208a0d917b216d645971d3f7349f45333c7cfdd",
+ "commit": "ab9df37997c4e5e14998df268b14c890519ff19f",
  "controls": {
   "corpus_controls_by_way": {
    "way a": {
@@ -248,13 +248,13 @@
   "direct_search_no_index": {
    "differ": 0,
    "questions": 30,
-   "seconds_max": 2.812793084000006,
-   "seconds_p50": 2.229174332999989
+   "seconds_max": 2.040910916999998,
+   "seconds_p50": 2.0112952499999963
   },
   "mcp_one_call": {
    "exit_status": 0,
    "initialized": true,
-   "seconds": 0.113,
+   "seconds": 0.111,
    "tool_call_answered": true
   },
   "rg": "not run: not installed"
@@ -270,8 +270,8 @@
    "natural": 0.9,
    "rare": 0.1
   },
-  "validator_peak_footprint_bytes": 52953448,
-  "validator_seconds": 1.299555625
+  "validator_peak_footprint_bytes": 53068112,
+  "validator_seconds": 1.2289021670000002
  },
  "counts": {
   "bytes_indexed": 100000000,
@@ -291,6 +291,22 @@
   "both_places_in_first_ten": {
    "answers": 40,
    "both": 22
+  },
+  "deep_answers": {
+   "way a": {
+    "not_readable": 0,
+    "out_of_scope": 0,
+    "read_back": true,
+    "results": 9000,
+    "text_not_the_cited_lines": 0
+   },
+   "way b": {
+    "not_readable": 0,
+    "out_of_scope": 0,
+    "read_back": true,
+    "results": 9000,
+    "text_not_the_cited_lines": 0
+   }
   },
   "exact_plan": {
    "way a against way b, every question no label guards": {
@@ -331,36 +347,36 @@
     "per_kind": 3,
     "same": 30,
     "seconds": [
-     2.0118725420000025,
-     1.9914821659999973,
-     2.021067791,
-     2.019547082999999,
-     1.984465832999998,
-     1.984898666999996,
-     2.047377208999997,
-     2.0576607080000002,
-     2.3594392919999976,
-     2.531656667,
-     2.615044499999996,
-     2.697391834000001,
-     2.6913070410000017,
-     2.7257192499999974,
-     2.749601499999997,
-     2.7157726659999994,
-     2.774502333000001,
-     2.795568542000005,
-     2.812793084000006,
-     2.3567417910000046,
-     2.128585958000002,
-     2.3648391669999995,
-     2.58688475000001,
-     2.3759354580000007,
-     2.229174332999989,
-     2.048636916999996,
-     2.0512281669999908,
-     2.0805731659999935,
-     2.0736091250000044,
-     2.040375499999996
+     2.0273962920000024,
+     2.023713791999999,
+     2.0146252920000016,
+     2.039002916000001,
+     2.001329582999997,
+     2.0256367080000004,
+     2.022397834000003,
+     2.0321068750000038,
+     2.040910916999998,
+     2.035973249999998,
+     2.012255040999996,
+     2.035926332999999,
+     2.028116582999999,
+     2.0112952499999963,
+     2.014781916000004,
+     2.025773459,
+     2.0064135840000006,
+     2.0104899999999972,
+     2.001146917,
+     1.9960972499999983,
+     1.952978542000011,
+     1.9823358330000076,
+     1.9594769999999926,
+     1.983841874999996,
+     1.9810280840000019,
+     2.0057935420000064,
+     1.9841509580000007,
+     2.0148859589999972,
+     1.9783697499999988,
+     1.9506409170000012
     ]
    },
    "way b: serve against the command line": {
@@ -506,11 +522,11 @@
   },
   "memory": {
    "way a": {
-    "highest_footprint_bytes": 993068448,
+    "highest_footprint_bytes": 992626056,
     "under_16_gib": "yes"
    },
    "way b": {
-    "highest_footprint_bytes": 627262472,
+    "highest_footprint_bytes": 627246064,
     "under_16_gib": "yes"
    }
   },
@@ -1027,14 +1043,14 @@
   "chip_class": "Apple M5 Pro",
   "compiler": "zig 0.16.0",
   "load_average_end": [
-   7.27,
-   5.45,
-   4.94
+   2.78,
+   3.34,
+   2.8
   ],
   "load_average_start": [
-   4.48,
-   3.95,
-   4.38
+   2.39,
+   2.89,
+   2.69
   ],
   "memory_bytes": 51539607552,
   "os_version": "macOS 26.6.2"

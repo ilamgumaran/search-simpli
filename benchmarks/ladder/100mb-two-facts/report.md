@@ -2,8 +2,8 @@
 
 Every figure here is measured at this size on this machine under the load shown, unless it is called a forecast. Nothing is extrapolated.
 
-Commit 6208a0d917b216d645971d3f7349f45333c7cfdd. searchd SHA-256 cb4d3b959c712d9ee01e665d9aae0b71ca4a06ecded56fadf40f675281a6e318. Library SHA-256 89a1da66bdcea71603ff4422ef183539c17f6597471a9bf5651e9ff1d9a79097.
-Machine: Apple M5 Pro, 48 GiB, OS macOS 26.6.2, compiler zig 0.16.0. Load average at start [4.48, 3.95, 4.38], at end [7.27, 5.45, 4.94].
+Commit ab9df37997c4e5e14998df268b14c890519ff19f. searchd SHA-256 d3e680c832072fdbafbddddcc5caf3711e62d4371952b14a20d45b6e7f321082. Library SHA-256 00a425d5a53a67e16c2c702e13bf87f5273e916a2ba8c61b054cf68fb0f81155.
+Machine: Apple M5 Pro, 48 GiB, OS macOS 26.6.2, compiler zig 0.16.0. Load average at start [2.39, 2.89, 2.69], at end [2.78, 3.34, 2.8].
 Corpus: generator ladder-corpus-1-two-facts, seed 20261227, manifest SHA-256 e205f73899290265eabf17cf0f3d93693f060b9646355a3629ac86d24a42426b, needles SHA-256 965e7b8571a1742b2ee58962b943e5355c346f851e66a885e0b33e493043fc82.
 
 ## Commands
@@ -14,7 +14,7 @@ Corpus: generator ladder-corpus-1-two-facts, seed 20261227, manifest SHA-256 e20
     python3 scripts/ladder/harness_stage.py check --root LADDER_ROOT --run RUN
     python3 scripts/ladder/harness_stage.py load --root LADDER_ROOT --run RUN
     python3 scripts/ladder/harness_stage.py control --root LADDER_ROOT --run RUN
-    python3 scripts/ladder/harness_stage.py report --root LADDER_ROOT --run a --with b
+    python3 scripts/ladder/harness_stage.py report --root LADDER_ROOT --run a-mends --with b-mends
     way b: searchd index CORPUS --out INDEX --max-total-bytes 117065688 --keep-generations 2 --filename-index
 
 ## Files and bytes
@@ -32,28 +32,28 @@ Left out, by reason: invalid_utf8 3, left_out_by_host 1, too_large 1.
 
 ### Way a: batches named by a host (ss_apply_changes, keep_generations 2)
 
-Status: **done**. Written in all: 190013440 bytes.
+Status: **done**. Written in all: 190054400 bytes.
 Forecast (index = 2.600 x text (the larger of the forecast's ratios); a generation is written 1.42 times with scratch and costs 2097152 bytes beyond its text; way a; peak is three generations; 1 batch(es) counted from the files): peak 786291456, written 371297152.
 
-Batches: 1. Seconds in all: 3.3. Highest folder size: 189.9 MB. Highest footprint: 947.1 MiB; under 16 GiB: yes.
+Batches: 1. Seconds in all: 3.3. Highest folder size: 189.9 MB. Highest footprint: 946.6 MiB; under 16 GiB: yes.
 
 The footprint is of the whole process, which holds the host's request (its bytes beside) and the engine; the engine's own part cannot be told apart from inside one process.
 
 | batch | offered MB | new MB | files | passages | generation MB | scratch peak MB | written by system (logical) MB | written by listing MB | pruned MB | peak MiB | request MB | s |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 110.5 | 100.0 | 7331 | 100775 | 189.9 | 0.0 | 190.0 | 189.9 | 0.0 | 947.1 | 148.2 | 3.33 |
+| 1 | 110.5 | 100.0 | 7331 | 100775 | 189.9 | 0.0 | 190.1 | 189.9 | 0.0 | 946.6 | 148.2 | 3.33 |
 
 ### Way b: one bulk build (searchd index, --max-total-bytes raised)
 
-Status: **done**. Written in all: 190054400 bytes.
+Status: **done**. Written in all: 190083072 bytes.
 Forecast (index = 2.600 x text (the larger of the forecast's ratios); a generation is written 1.42 times with scratch and costs 2097152 bytes beyond its text; way b; peak is one generation with scratch): peak 371297152, written 371297152.
 
 Batches: 1. Seconds in all: 2.5. Highest folder size: 189.9 MB. Highest footprint: 598.2 MiB; under 16 GiB: yes.
-Reasons call (the folder command again with --update, for the reasons of the files left out): 0.20 s, 16384 bytes written, footprint 39.2 MiB, published a generation: False.
+Reasons call (the folder command again with --update, for the reasons of the files left out): 0.26 s, 16384 bytes written, footprint 39.2 MiB, published a generation: False.
 
 | batch | offered MB | new MB | files | passages | generation MB | scratch peak MB | written by system (logical) MB | written by listing MB | pruned MB | peak MiB | request MB | s |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 110.5 | 100.0 | 7331 | 100775 | 189.9 | 2.1 | 190.0 | 189.9 | 0.0 | 598.2 | - | 2.51 |
+| 1 | 110.5 | 100.0 | 7331 | 100775 | 189.9 | 0.0 | 190.1 | 189.9 | 0.0 | 598.2 | - | 2.52 |
 
 ## Load
 
@@ -61,6 +61,8 @@ Latencies count from the time a question was due. The door `searchd serve --http
 
 | arm | rate /s | s | clients | offered | offered with an answer in the corpus | all places found | some places found | no place found | no answer expected | refused | error | too_late | never_sent | answered in time, right or not / offered | all places found and in time / offered | p50 ms | p95 ms | p99 ms | sent after due p95 ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+With kinds of both sorts in a load, "some places found" adds an answer that found a witness of a fact said twice to one that found one of two facts needed, and "all places found" holds the kind with a fact in no file when only its present fact was found.
 
 ## Gates at zero
 
@@ -85,7 +87,10 @@ In the figures by kind a count is of questions with every expected place found: 
 
 Kinds of one fact said in two places (either place answers, so the words are witnesses): two_files. Kinds of two different facts (both are needed, so the words are facts): two_facts_one_missing, two_facts_one_name, two_facts_two_names.
 
-Counted over the 50 results that `check` keeps for each question no label guards (on way a, asked by one who sees every file). Unlike the figures by kind, these results are not read back against the files.
+Counted over the 50 results that `check` keeps for each question no label guards (on way a, asked by one who sees every file). A result that does not read back keeps its rank and gets no credit for a place.
+
+Way a: the 50-deep answers, read back, 9000 results: not readable (file or lines) 0, out of scope 0, text not the cited lines' 0 (figures, not gates).
+Way b: the 50-deep answers, read back, 9000 results: not readable (file or lines) 0, out of scope 0, text not the cited lines' 0 (figures, not gates).
 
 ### Places found
 
@@ -145,6 +150,22 @@ Counted over the 50 results that `check` keeps for each question no label guards
   "answers": 40,
   "both": 22
  },
+ "deep_answers": {
+  "way a": {
+   "not_readable": 0,
+   "out_of_scope": 0,
+   "read_back": true,
+   "results": 9000,
+   "text_not_the_cited_lines": 0
+  },
+  "way b": {
+   "not_readable": 0,
+   "out_of_scope": 0,
+   "read_back": true,
+   "results": 9000,
+   "text_not_the_cited_lines": 0
+  }
+ },
  "exact_plan": {
   "way a against way b, every question no label guards": {
    "compared": 180,
@@ -184,36 +205,36 @@ Counted over the 50 results that `check` keeps for each question no label guards
    "per_kind": 3,
    "same": 30,
    "seconds": [
-    2.0118725420000025,
-    1.9914821659999973,
-    2.021067791,
-    2.019547082999999,
-    1.984465832999998,
-    1.984898666999996,
-    2.047377208999997,
-    2.0576607080000002,
-    2.3594392919999976,
-    2.531656667,
-    2.615044499999996,
-    2.697391834000001,
-    2.6913070410000017,
-    2.7257192499999974,
-    2.749601499999997,
-    2.7157726659999994,
-    2.774502333000001,
-    2.795568542000005,
-    2.812793084000006,
-    2.3567417910000046,
-    2.128585958000002,
-    2.3648391669999995,
-    2.58688475000001,
-    2.3759354580000007,
-    2.229174332999989,
-    2.048636916999996,
-    2.0512281669999908,
-    2.0805731659999935,
-    2.0736091250000044,
-    2.040375499999996
+    2.0273962920000024,
+    2.023713791999999,
+    2.0146252920000016,
+    2.039002916000001,
+    2.001329582999997,
+    2.0256367080000004,
+    2.022397834000003,
+    2.0321068750000038,
+    2.040910916999998,
+    2.035973249999998,
+    2.012255040999996,
+    2.035926332999999,
+    2.028116582999999,
+    2.0112952499999963,
+    2.014781916000004,
+    2.025773459,
+    2.0064135840000006,
+    2.0104899999999972,
+    2.001146917,
+    1.9960972499999983,
+    1.952978542000011,
+    1.9823358330000076,
+    1.9594769999999926,
+    1.983841874999996,
+    1.9810280840000019,
+    2.0057935420000064,
+    1.9841509580000007,
+    2.0148859589999972,
+    1.9783697499999988,
+    1.9506409170000012
    ]
   },
   "way b: serve against the command line": {
@@ -359,11 +380,11 @@ Counted over the 50 results that `check` keeps for each question no label guards
  },
  "memory": {
   "way a": {
-   "highest_footprint_bytes": 993068448,
+   "highest_footprint_bytes": 992626056,
    "under_16_gib": "yes"
   },
   "way b": {
-   "highest_footprint_bytes": 627262472,
+   "highest_footprint_bytes": 627246064,
    "under_16_gib": "yes"
   }
  },
@@ -937,13 +958,13 @@ Counted over the 50 results that `check` keeps for each question no label guards
  "direct_search_no_index": {
   "differ": 0,
   "questions": 30,
-  "seconds_max": 2.812793084000006,
-  "seconds_p50": 2.229174332999989
+  "seconds_max": 2.040910916999998,
+  "seconds_p50": 2.0112952499999963
  },
  "mcp_one_call": {
   "exit_status": 0,
   "initialized": true,
-  "seconds": 0.113,
+  "seconds": 0.111,
   "tool_call_answered": true
  },
  "rg": "not run: not installed"
