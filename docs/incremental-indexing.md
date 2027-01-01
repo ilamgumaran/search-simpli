@@ -437,6 +437,12 @@ unreadable or left-over file keeps its previous chunks. A `--update` over an
 index that also holds host roots leaves them untouched and reports on its own
 root only; a full rebuild (`--update` absent) starts a fresh index.
 
+*Dated line, 1 January 2027 ([S8-T85](tasks/S8-T85.md)):* that host roots are
+left untouched holds over an index that can be read. Over a generation that
+cannot be read the folder's update publishes the folder alone, and every other
+root is gone ([the runs](vision/reviews/2027-01-01-pull-request-46-answered.md#an-index-with-other-roots-a-folders-update-drops-them)).
+What it should do there is open ([VQ-464](vision/open-questions.md)).
+
 `INDEX-STATE.json` is version 2: `state_version`, `generation`,
 `analyzer_id`, the roots, and per file `root_id`, `path`, `size`, `mtime_ms`,
 `sha256` (null when unknown), `status` (`indexed` or `pending`), `chunker`,

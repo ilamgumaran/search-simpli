@@ -309,3 +309,137 @@ Whether a batch is refused; what a caller is told after a publication; where thi
 - Any device. **How often a host meets a refused section is not known.**
 - Vectors, file-name sections, imports, files sent by path, waiting entries, large indexes, other systems than macOS.
 - No tester has looked at these runs yet.
+
+## The comment of 1 January 2027, answered
+
+Written 1 January 2027 for [S8-T85](../../tasks/S8-T85.md) by Claude Opus 5.6. The reviewer's comment stands whole in that file. **Nothing here is adopted, refused, registered or decided.** The marks are this page's.
+
+**In short.** What the comment says of our runs is right. With one file denied, a folder's update over a broken index publishes 12 of 13. The runs found two things the comment does not name. A folder's update clears a file's own label, with nothing damaged and nothing denied. And over an index that cannot be read it drops every root but the folder's. Both are open: [VQ-465 and VQ-464](../open-questions.md).
+
+The engine was built for this task in ReleaseFast, `searchd` SHA-256 `5711f632d925…`. Its writer and its folder walk are unchanged since the build used above. Files and names are invented, and every case had its own copy. **Broken** means: a section of the current generation is missing or refused (mode 000), or `MANIFEST` is gone. The **silent case** is as above: `MANIFEST` and `INDEX-STATE.json` are both gone.
+
+### Found with nothing damaged and nothing denied: a file's label is cleared
+
+*(run; run again by the orchestrator)*
+
+1. A folder is indexed. Its files stand under the root `r-legacy`.
+2. A batch gives one of these files `required_labels: ["staff"]`. An asker without the label no longer finds it.
+3. `searchd index … --update` runs over the unchanged folder.
+4. **The asker without the label finds the file again, with its text.** The report counts every file as `unchanged`. Exit 0, no warning.
+
+| Door | The label after |
+| --- | --- |
+| `searchd index --update`; `ss_index_folder` with `update` | **gone** |
+| `searchd index`, the whole build | gone; it starts a fresh index |
+| `--update`, this one file unreadable | stays: the file is carried as it was |
+| `--update`, the state section refused | gone |
+
+**Why** *(code)*. The walk sends each file without labels (`indexer.zig`, 416–418). The writer takes the labels of the change, for an unchanged file (`apply.zig`, 1332) as for a changed one (1359).
+
+**The words beside it.** For a batch, [`apply_changes`' page](../../folder-knowledge-implementation.md), 445–446, says of a file's labels "absent means none". Nothing was found that says a folder's update clears them. [Incremental indexing](../../incremental-indexing.md), line 178, says that the entry of an unchanged file is "kept (re-appended as-is)".
+
+**Not run:** a file whose text changed (by the code it is the same); `serve` and `mcp` as the door that sets the label.
+
+### An index with other roots: a folder's update drops them
+
+*(run; one state run again by the orchestrator)*. The index holds 13 files of a folder and two host roots of 2 files each, one of them labelled: 17. One file is added to the folder. **Nothing in the folder is denied.**
+
+| Before the update | After | Said |
+| --- | --- | --- |
+| whole, or the profile missing | 18 | the other roots and the label stay |
+| documents missing or refused; lexical refused; source refused; state missing or refused | **14: both host roots are gone** | exit 0, `removed: 0`, `recovered: missing_section` |
+| `MANIFEST` missing | **14** | the same, `missing_manifest` |
+| the silent case | **14** | exit 0, `removed: 0`, **no `recovered`** |
+
+These are the states that were run, through the command line; through the library the whole index and the refused state. Lexical missing and source missing were not run on this index.
+
+- **No later run of the folder brings the host roots back.** Only their host can. With `keep_generations` 1 no older generation is left either (state refused).
+- The next batch for the labelled root is refused, `names an undeclared root`. If the host then declares the root without its label, the file is open to all.
+- [Incremental indexing](../../incremental-indexing.md), 436–438, says that an update leaves host roots "untouched". That holds over an index that can be read.
+- So the sentence above, that for a folder healing itself "is right and should stay", holds only where the folder's root is the only root.
+
+*Not a finding:* `searchd index` without `--update` drops host roots from a whole index too. The same lines say so: it "starts a fresh index".
+
+### The denied file, as the comment asks
+
+*(run)*. A folder's index of 13. "One file" has mode 000. A later update, its mode given back, brought all 13 back in every row.
+
+| Door | Before | Denied | After | What is said |
+| --- | --- | --- | --- | --- |
+| update, command line and library | whole | one file | **13,** its old text found | exit 0, `unreadable: 1`, the file named, no `recovered` |
+| update, command line | documents, lexical, source or state, each missing and refused; `MANIFEST` missing | one file | **12** | exit 0, `unreadable: 1`, the file named, `recovered` |
+| update, library | state refused | one file | **12** | the same |
+| update, command line | the silent case | one file | **12** | the same, **no `recovered`** |
+| update, command line | profile missing or refused | one file | 13 | as over a whole index |
+| whole build, command line | whole; state refused | one file | **12** | exit 0, `unreadable=1`, **the file is not named** |
+| whole build, library | whole | one file | **12** | the file named |
+| update, command line and library; whole build, command line | whole; for updates also state refused, and documents missing (command line) | a subfolder that cannot be listed (000) | nothing changes | **refused:** exit 1, `AccessDenied`; the subfolder is not named |
+| update, command line | whole | a subfolder that can be listed and not entered (444), 3 files | 13 | `unreadable: 3`, named |
+| update, command line | state refused; documents missing | the same | **10** | `unreadable: 3`, named, `recovered` |
+| whole build, command line and library | whole | the same | **10** | the library names them, the command line does not |
+| update, command line | whole; state refused; documents missing | the folder itself (000) | nothing changes | refused, exit 1 |
+
+- **The line between refusing and publishing is the list, not the bytes.** A folder that cannot be listed stops the run. A file that cannot be read does not.
+- With `keep_generations` 1 and the state refused, the one file is then in no generation any more. Only the folder has it.
+- Afterwards `find` and `search_knowledge` say `truncated: true`. The file's name is in `MANIFEST`. `index_status`, `list_files` and `roots` do not give it.
+
+### The denied root label, as the comment asks
+
+*(run)*. A host root `vault` with a label, 13 files, sent by path through `searchd apply`. Everything is sent again.
+
+| Before | The label in the batch | An asker without it sees |
+| --- | --- | --- |
+| whole | not said, or said | 0 |
+| documents missing or refused; lexical refused; source refused; state missing or refused; `MANIFEST` missing; the silent case | **not said** | **all 13** |
+| the same | said | 0 |
+
+- With one file denied as well (documents missing, state refused): 12 files, and the label goes or holds in the same way.
+- A further batch that did not say the label left the files open.
+- The root's `retain_source` went the same way: it was not said again, and the new generation kept no source text.
+- **The label was not unreadable in most of these states.** The roots and their labels stand in `MANIFEST` *(run)*. The writer has read it before it looks at the sections, and then goes on without it (`apply.zig`, 889–897 and 955–967) *(code)*. Only where `MANIFEST` is gone can they not be read there.
+
+**A folder's door neither takes labels nor keeps them for its caller.** It writes one root, `r-legacy`, and declares it without labels (`indexer.zig`, 420) *(code)*. A batch may not declare that root *(run)*. So "named again with its labels" cannot be run through it. Over the index of `vault` alone, with the same folder:
+
+| Door | Before | What is left | An asker without the label sees |
+| --- | --- | --- | --- |
+| update, command line and library | whole | `vault`, and the folder's own 13 beside it | the folder's 13 |
+| the same | state refused; documents missing | the folder's 13; `vault` is gone | 13 |
+| whole build, both | whole; state refused; documents missing | the same | 13 |
+
+### The comment, statement by statement
+
+| Statement | |
+| --- | --- |
+| A section denied for a time loses the root's label | **Right** *(run)*. The runs above had a *missing* section; a refused one does the same |
+| "Your own run": one unreadable file after a missing state, 12 and not 13 | **Right** *(read on a page)*. It is the run behind row P15, a folder's update. The row does not name the section; S8-T83's [Report](../../tasks/S8-T83.md#the-runs-in-figures) does: "a lost state section" |
+| An ordinary update can keep the 13 | **Right** *(run)*. Over a whole index, with the old text |
+| An old, whole generation is material for recovery and not evidence of what is current | **Right** of today's engine *(read in the code)*: an open reads only what `MANIFEST` names. As a rule it is a proposal |
+| No format decision is implied | **Right** |
+| VQ-405 (b), VQ-406 (b), VQ-407 (a) | A reviewer's recommendation |
+| The rest | Proposals, next |
+
+### The proposals, beside the repository
+
+**Neither adopted nor refused.**
+
+| The comment asks | Today | For a host; the cost | Words it touches |
+| --- | --- | --- | --- |
+| **(i)** A walk is a whole rebuild only if its list, its bytes and its roots' labels are whole | The list: **so already,** the run is refused. The bytes: told, not required. Labels and other roots: **not looked at** | It can trust the word "full". If it means a refusal, one file that is never readable, or not UTF-8, would keep a phone from healing | Header, 788–791: "publishes a full next generation". Incremental indexing, 261–268 |
+| **(ii)** A partial rebuild, asked for by name, that tells what it covers and lacks | **Not there.** `recovered` and `unreadable` stand side by side, and no field says that roots were lost | One more option and field to know | A contract's word: `ss_index_folder`, `apply_changes` and its result |
+| **(iii)** Neither that nor a batch is called a complete rebuild | **Contradicted:** "a full generation is published" ([publication and recovery](../../publication-recovery.md)); a dated line there excepts a batch | Words only | That page; the header; incremental indexing |
+| **(iv)** No fresh declaration replaces rights that cannot be read | **Contradicted** for a batch *(run)*. A folder's update drops the other roots with their rights | It must say the rights again, or wait. Where `MANIFEST` can be read the engine could keep them | `apply_changes`' page, 443–444 and 498–502 |
+| **(v)** An old, whole generation is not evidence of what is current | **Already so in the code.** Open in words | Nothing | [Generation lifecycle](../../generation-lifecycle.md): "fail-closed startup or rollback" |
+
+### What is the maintainer's, after the comment
+
+- **VQ-405 to VQ-407 stay open.** The recommendation on VQ-405 was written before these runs.
+- **[VQ-464](../open-questions.md):** what a folder's update does when it cannot restore all that the index held.
+- **[VQ-465](../open-questions.md):** what it does with a label that a batch gave to one of its files.
+
+### What was not checked this time
+
+- `serve` and `mcp` as a door that writes; files sent as bytes in the label table.
+- `InputOutput`; a folder whose files are absent and not denied; `MANIFEST` refused.
+- Vectors, file-name sections, waiting entries, large indexes, a device, other systems than macOS.
+- Files were counted by what an asker is shown, not by reading the sections.
+- **How often a host labels a file of the folder's root, or keeps other roots beside it, is not known.**
