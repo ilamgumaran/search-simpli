@@ -206,3 +206,5 @@ For one index of phone size:
 2. 1c's counting, then 1b's counting. Both are programs on invented data.
 3. 1b in the engine, after A1.
 4. 1d, only if one-word questions on very common words are shown to matter at a million items.
+
+*31 December 2026: the proof sketch was read a second time, by a model of the same family, and a counter-example was searched for: [a second reading](hyp-1-a-second-reading.md). The registration above is unchanged.*
