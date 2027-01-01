@@ -121,6 +121,10 @@ pub const Result = struct {
     /// S5-T2: the title part inside `lexical_score`, on the one chunk per
     /// file that carries it; null otherwise.
     title_score: ?f32 = null,
+    /// S6-T94: whether the chunk's own text matched the query, from the body
+    /// scorer and not from `lexical_score`, where a small body score can be
+    /// lost beside the title part. Set and read only with a `title_score`.
+    body_matched: bool = false,
 };
 
 pub const SearchError = error{
