@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.12 (S6-T94; contract 2.13.0 unchanged; patch: under `collapse` = `exact`, a copy whose small body score is lost beside its title part is left out again; no contract word, format or API change)
+
+**What changes for a host.** With `collapse` = `exact` under `content`, a copy
+whose small body score is lost beside its title part now leaves the page and is
+named in the kept result's `also_in`. Before, such a copy stayed on the page as a
+result of its own, with an empty `also_in`. No contract word changes.
+
+**What it costs.** At 100,000 files a `both` question is slower than with 0.14.11:
++0.039 ms (+4.9 %) on common words and +0.056 ms (+2.8 %) on a whole question,
+beside a control build that never runs the changed line, at +0.040 ms and
++0.071 ms. These are from one laptop-class host, on invented files. There is no
+phone, Linux or Windows figure.
+
 ## 0.14.11 (S6-T91; contract 2.13.0 unchanged; patch: the fold and fuzzy groups' check for a passage in scope no longer decodes a whole list; no format or API change)
 
 A `content` or `both` question with fold or fuzzy groups asks, for the words
