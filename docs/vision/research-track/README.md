@@ -23,6 +23,7 @@ It holds what others have published on eight questions that matter to this engin
 | [sources-4-stopping-and-sufficiency.md](sources-4-stopping-and-sufficiency.md) | When a search may stop, and what counts as enough; read for [S8-T15](../../tasks/S8-T15.md) |
 | [hyp-1-bounds-for-any-plan.md](hyp-1-bounds-for-any-plan.md) | Bounds that hold for every plan in binary32; the fault in the store's page |
 | [hyp-2-a-small-delta.md](hyp-2-a-small-delta.md) | One base and one small delta; the crash oracle; the order of writes on Apple systems |
+| [hyp-2-the-models-run.md](hyp-2-the-models-run.md) | HYP-2's models of 2a, 2d and 2b, run once on 31 December 2026 for [S8-T66](../../tasks/S8-T66.md); 2c not run. No verdict on a whole step |
 | [hyp-3-vectors-by-cost.md](hyp-3-vectors-by-cost.md) | A scan of bytes that proves its answer; what vectors cost by size |
 | [hyp-4-stop-and-go-on.md](hyp-4-stop-and-go-on.md) | What is final in a stopped answer, and what a token must bind |
 | [hyp-5-a-stop-that-is-proved.md](hyp-5-a-stop-that-is-proved.md) | When unread parts cannot change the outcome of a stated goal, and what proving that saves |
