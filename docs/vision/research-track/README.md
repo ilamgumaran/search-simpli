@@ -18,10 +18,12 @@ It holds what others have published on eight questions that matter to this engin
 | --- | --- |
 | [sources-1-exact-and-elastic.md](sources-1-exact-and-elastic.md) | Researcher one, as written: finding the first *k* exactly with less work, stopping and going on |
 | [sources-2-storing-and-changing.md](sources-2-storing-and-changing.md) | Researcher two, as written: storing and changing an index, crashes, flash |
+| [building-within-fixed-memory-in-published-work.md](building-within-fixed-memory-in-published-work.md) | What papers and three search libraries say about building an index within a fixed memory and joining its parts, and whether the joined files equal a one-pass build; handed in by a second session, verified for [S8-T78](../../tasks/S8-T78.md) |
 | [sources-3-vectors-and-judging.md](sources-3-vectors-and-judging.md) | Researcher three, as written: vectors by cost, how evidence for an answer is judged |
 | [sources-4-stopping-and-sufficiency.md](sources-4-stopping-and-sufficiency.md) | When a search may stop, and what counts as enough; read for [S8-T15](../../tasks/S8-T15.md) |
 | [hyp-1-bounds-for-any-plan.md](hyp-1-bounds-for-any-plan.md) | Bounds that hold for every plan in binary32; the fault in the store's page |
 | [hyp-2-a-small-delta.md](hyp-2-a-small-delta.md) | One base and one small delta; the crash oracle; the order of writes on Apple systems |
+| [hyp-2-the-models-run.md](hyp-2-the-models-run.md) | HYP-2's models of 2a, 2d and 2b, run once on 31 December 2026 for [S8-T66](../../tasks/S8-T66.md); 2c not run. No verdict on a whole step |
 | [hyp-3-vectors-by-cost.md](hyp-3-vectors-by-cost.md) | A scan of bytes that proves its answer; what vectors cost by size |
 | [hyp-4-stop-and-go-on.md](hyp-4-stop-and-go-on.md) | What is final in a stopped answer, and what a token must bind |
 | [hyp-5-a-stop-that-is-proved.md](hyp-5-a-stop-that-is-proved.md) | When unread parts cannot change the outcome of a stated goal, and what proving that saves |
@@ -33,10 +35,15 @@ It holds what others have published on eight questions that matter to this engin
 | [hyp-7-where-a-list-ends.md](hyp-7-where-a-list-ends.md) | Whether a cut that looks at the scores beats the best fixed number |
 | [hyp-7b-on-fresh-questions.md](hyp-7b-on-fresh-questions.md) | The second registration of HYP-7: one cut for two libraries, on fresh questions. **Not to be opened by whoever writes questions for [set 1](../../../research/sets/set-1/README.md)** |
 | [sources-7-a-small-layer-of-meaning.md](sources-7-a-small-layer-of-meaning.md) | Meaning taught by the files themselves, widening and its harm, the bar of outside models, products; read for [S8-T35](../../tasks/S8-T35.md) |
+| [alternates-in-the-index-in-published-work.md](alternates-in-the-index-in-published-work.md) | Alternate words or weights written into the index once: what they gain, weigh and cost, which forms keep exact matches first, what fits a phone; read for [S8-T77](../../tasks/S8-T77.md) |
 | [hyp-8-a-small-layer-of-meaning.md](hyp-8-a-small-layer-of-meaning.md) | Whether a small layer taught by the user's own files finds more, without moving what holds the question's own words |
 | [hyp-9-how-words-weigh.md](hyp-9-how-words-weigh.md) | Whether the small words of a question should weigh less than today. **Not to be opened by whoever writes questions for [set 1](../../../research/sets/set-1/README.md)** |
 | [hyp-10-the-readers-ceiling.md](hyp-10-the-readers-ceiling.md) | Whether a small local model answers better from the right passages than from today's first passages: the first trial here that reads a model's answers. **Not to be opened by whoever writes questions for [C0](../tasks/C0-held-out-evidence-set.md)** |
+| [tamil-forms-and-scripts-in-published-work.md](tamil-forms-and-scripts-in-published-work.md) | Tamil in search as published: word endings, joined words, Tamil in Latin letters, what fits a phone, and what the engine does today; written by a second session, checked for [S8-T80](../../tasks/S8-T80.md) |
+| [alternates-for-a-question-in-published-work.md](alternates-for-a-question-in-published-work.md) | Other words added to a question when it is asked: where they come from, what each way costs, and which ways are proved to keep exact matches first; read for [S8-T73](../../tasks/S8-T73.md) |
 | [independent/](independent/README.md) | The reviewing agent's own register of research and its records of scratch models, kept as it wrote them ([S8-T45](../../tasks/S8-T45.md)). Not adopted by standing here |
+| [merging-parts-in-published-work.md](merging-parts-in-published-work.md) | What others know about merging an index's parts, held against the model of incremental updates; options for the form on disk; read for [S8-T67](../../tasks/S8-T67.md) |
+| [what-a-small-reader-needs-in-published-work.md](what-a-small-reader-needs-in-published-work.md) | What the number, order, copies, near misses and wording of passages do to a small model's answers, and when it refuses; read for [S8-T76](../../tasks/S8-T76.md). **Not to be opened by whoever writes questions for [C0](../tasks/C0-held-out-evidence-set.md)** |
 | [benchmark-protocol.md](benchmark-protocol.md) | Total resources for each correctly grounded answer |
 | [papers.md](papers.md) | Three directions a paper could take, and what would end each |
 
