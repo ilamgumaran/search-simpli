@@ -345,20 +345,23 @@ pub const Scenario = struct {
     parts: [2][]const File,
     dead: [2][]const []const u8 = .{ &.{}, &.{} },
     live: []const File,
+    /// The roots that the base, the small part and the fresh index declare.
+    roots: [3][]const apply.RootDecl = .{ &declared_roots, &declared_roots, &declared_roots },
 };
 
-/// Every index here declares all three roots; `vault` requires a label.
+/// The roots an index declares unless a scenario says otherwise: all three;
+/// `vault` requires a label.
 pub const declared_roots = [_]apply.RootDecl{
     .{ .root_id = "a", .label = "A", .kind = "host" },
     .{ .root_id = "a-b", .label = "A B", .kind = "host" },
     .{ .root_id = "vault", .label = "Vault", .kind = "host", .required_labels = &.{"family"} },
 };
 
-fn build(arena: std.mem.Allocator, dir: std.Io.Dir, files: []const File) !void {
+fn build(arena: std.mem.Allocator, dir: std.Io.Dir, roots: []const apply.RootDecl, files: []const File) !void {
     const changes = try arena.alloc(apply.Change, files.len);
     for (files, changes) |file, *change| change.* = .{ .op = .add, .root_id = file.root, .path = file.path, .content = .{ .bytes = file.text }, .required_labels = file.labels };
     // Short passages, so that a file has several.
-    switch (try apply.applyBatch(arena, io, dir, .{ .roots = &declared_roots, .changes = changes }, .{ .max_chars = 90, .overlap_lines = 0 })) {
+    switch (try apply.applyBatch(arena, io, dir, .{ .roots = roots, .changes = changes }, .{ .max_chars = 90, .overlap_lines = 0 })) {
         .ok => |report| try std.testing.expectEqual(@as(usize, 0), report.rejected.len),
         .failed => |failure| {
             std.debug.print("unexpected refusal: {s}\n", .{failure.message});
@@ -383,10 +386,10 @@ pub const Opened = struct {
         opened.arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
         opened.tmp = std.testing.tmpDir(.{ .iterate = true });
         const a = opened.arena();
-        for ([_][]const u8{ "base", "small", "fresh" }, &opened.dirs, [_][]const File{ scenario.parts[0], scenario.parts[1], scenario.live }) |name, *dir, files| {
+        for ([_][]const u8{ "base", "small", "fresh" }, &opened.dirs, [_][]const File{ scenario.parts[0], scenario.parts[1], scenario.live }, scenario.roots) |name, *dir, files, roots| {
             try opened.tmp.dir.createDir(io, name, .default_dir);
             dir.* = try opened.tmp.dir.openDir(io, name, .{ .iterate = true });
-            try build(a, dir.*, files);
+            try build(a, dir.*, roots, files);
         }
         opened.set = try open(a, opened.dirs[0..2], &scenario.dead, fault);
         const scoped = try snapshot_open.openScoped(a, io, opened.dirs[2]);

@@ -1,11 +1,13 @@
 //! S8-T65, Part 1: two ordinary indexes and a list of dead files answer a
-//! `content` question as one fresh index of the live files does: the same
-//! results in the same order, the same bits of every score, the same ranks and
-//! citations. The join is `two_parts_join_test.zig`. Every file and word here
-//! is invented.
+//! `content` question, with `fold` and `fuzzy` off, which is not the default,
+//! as one fresh index of the live files does: the same results in the same
+//! order, the same bits of every score, the same ranks and citations. The join
+//! is `two_parts_join_test.zig`. Every file and word here is invented.
 const std = @import("std");
+const analyzer_v2 = @import("core").analyzer_v2;
 const apply = @import("core").apply;
 const hybrid = @import("core").hybrid;
+const postings = @import("core").postings;
 const scope = @import("core").scope;
 const engine_module = @import("core").engine;
 const join = @import("two_parts_join_test.zig");
@@ -372,7 +374,7 @@ fn randomQueries(arena: std.mem.Allocator, random: std.Random, count: usize) ![]
 const seeds = 40;
 const queries_a_seed = 8;
 
-test "S8-T65: forty seeded random splits of an invented set of files answer as a fresh index" {
+test "S8-T65: forty seeded random splits of an invented set of files answer as a fresh index, fold and fuzzy off" {
     var total = Seen{};
     for (0..seeds) |seed| {
         var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -395,6 +397,220 @@ test "S8-T65: forty seeded random splits of an invented set of files answer as a
     try std.testing.expect(total.titled > 4_000);
     try std.testing.expect(total.ties_across_parts > 400);
     std.debug.print("S8-T65: {d} seeds, {d} questions, {d} results equal ({d} with a title score), {d} equal-score neighbours across the parts\n", .{ seeds, total.questions, total.results, total.titled, total.ties_across_parts });
+}
+
+test "S8-T65: two passages of one file with equal scores come out in the order of their places" {
+    // Two lines of the same words, each long enough to be a passage of its own.
+    const line = "The plim bell rings over the brindle water at the first of the morning light.\n\n";
+    const twice = File{ .root = "a", .path = "two.md", .text = line ++ line };
+    const scenario = Scenario{ .parts = .{ &.{kept_tarn}, &.{twice} }, .live = &.{ twice, kept_tarn } };
+    var opened: Opened = undefined;
+    try opened.init(scenario, .none);
+    defer opened.deinit();
+    _ = try expectAsFresh(&opened, scenario, &.{ "plim bell rings", "morning water" });
+    const found = try answer(&opened, "plim bell rings", everything);
+    try expectPaths(found, &.{ "a/two.md", "a/two.md" });
+    try std.testing.expectEqual(bits(found[0].lexical_score), bits(found[1].lexical_score));
+    try std.testing.expect(found[0].start_line < found[1].start_line);
+}
+
+test "S8-T65: a file whose label changes and whose text does not is dead in one part and live in the other under one passage id" {
+    const closed = File{ .root = "a", .path = "notes/door.md", .text = "The zorv key hangs by the door.\n", .labels = &.{"adults"} };
+    const opened_up = File{ .root = "a", .path = "notes/door.md", .text = "The zorv key hangs by the door.\n" };
+    for ([_][2]File{ .{ closed, opened_up }, .{ opened_up, closed } }) |versions| {
+        const scenario = Scenario{ .parts = .{ &.{ versions[0], kept_tarn }, &.{versions[1]} }, .dead = .{ &.{"a/notes/door.md"}, &.{} }, .live = &.{ versions[1], kept_tarn } };
+        var opened: Opened = undefined;
+        try opened.init(scenario, .none);
+        defer opened.deinit();
+        // The shape: one id, dead in the base and live in the small part.
+        const small = opened.set.parts[1].opened.engine.documents;
+        var shared: usize = 0;
+        for (opened.set.parts[0].opened.engine.documents, opened.set.parts[0].dead) |document, dead| {
+            if (dead and std.mem.eql(u8, document.id, small[0].id)) shared += 1;
+        }
+        try std.testing.expectEqual(@as(usize, 1), shared);
+        _ = try expectAsFresh(&opened, scenario, &.{ "zorv key door", "brindle" });
+        try expectPaths(try answer(&opened, "zorv", everything), &.{"a/notes/door.md"});
+    }
+}
+
+test "S8-T65: a dead path is dead under its own root only" {
+    const in_a = File{ .root = "a", .path = "same.md", .text = "The vemt wick burns.\n" };
+    const in_a_b = File{ .root = "a-b", .path = "same.md", .text = "The vemt wick burns low.\n" };
+    for ([_]Scenario{
+        .{ .parts = .{ &.{ in_a, in_a_b }, &.{} }, .dead = .{ &.{"a/same.md"}, &.{} }, .live = &.{in_a_b} },
+        .{ .parts = .{ &.{ in_a, in_a_b }, &.{} }, .dead = .{ &.{"a-b/same.md"}, &.{} }, .live = &.{in_a} },
+    }) |scenario| {
+        var opened: Opened = undefined;
+        try opened.init(scenario, .none);
+        defer opened.deinit();
+        _ = try expectAsFresh(&opened, scenario, &.{ "vemt wick", "same" });
+        try std.testing.expectEqual(@as(usize, 1), (try answer(&opened, "vemt", everything)).len);
+    }
+}
+
+test "S8-T65: parts that declare different roots answer as a fresh index that declares them all" {
+    // The base is older than two of the roots; the small part lists them in
+    // another order, so a root's number differs from part to part.
+    const a = declared_roots[0];
+    const a_b = declared_roots[1];
+    const vault = declared_roots[2];
+    const old_note = File{ .root = "a", .path = "notes/shed.md", .text = "The quass barrel stands in the shed.\n" };
+    const trip = File{ .root = "vault", .path = "plan/trip.md", .text = "The quass ferry goes on Friday.\n" };
+    const quay = File{ .root = "a-b", .path = "log/quay.md", .text = "A quass skiff is tied at the quay.\n" };
+    const note = File{ .root = "a", .path = "notes/oar.md", .text = "A quass oar leans on the wall.\n" };
+    const scenario = Scenario{
+        .parts = .{ &.{ old_note, kept_tarn }, &.{ trip, quay, note } },
+        .live = &.{ old_note, kept_tarn, trip, quay, note },
+        .roots = .{ &.{a}, &.{ vault, a_b, a }, &.{ a, a_b, vault } },
+    };
+    var opened: Opened = undefined;
+    try opened.init(scenario, .none);
+    defer opened.deinit();
+    _ = try expectAsFresh(&opened, scenario, &.{ "quass", "quass ferry skiff", "trip quay shed" });
+    try std.testing.expectEqual(@as(usize, 4), (try answer(&opened, "quass", everything)).len);
+    try std.testing.expectEqual(@as(usize, 3), (try answer(&opened, "quass", .{})).len);
+}
+
+test "S8-T65: the lengths are summed over the parts before the one division, not the averages combined" {
+    // One passage of 3 words and eleven of 47 in all: each part's average times
+    // its count, added and divided, is not 50 / 12 as an f32.
+    const lone = File{ .root = "a", .path = "lone.md", .text = "vemt tarn plim\n" };
+    var many: [11]File = undefined;
+    const four = [_][]const u8{ "vemt glorb zorv skiff\n", "tarn tarn wick quass\n", "plim brindle vemt wick\n", "glorb glorb glorb zorv\n", "skiff wick tarn plim\n" };
+    for (&many, 0..) |*file, i| file.* = .{
+        .root = "a",
+        .path = try std.fmt.allocPrint(std.testing.allocator, "n{d:0>2}.md", .{i}),
+        .text = if (i == 10) "vemt wick tarn plim glorb zorv quass\n" else four[i % four.len],
+    };
+    defer for (many) |file| std.testing.allocator.free(file.path);
+    var live: [12]File = undefined;
+    live[0] = lone;
+    live[1..].* = many;
+    const scenario = Scenario{ .parts = .{ &.{lone}, &many }, .live = &live };
+    var opened: Opened = undefined;
+    try opened.init(scenario, .none);
+    defer opened.deinit();
+    var averages: f32 = 0;
+    for (opened.set.parts, [_]usize{ 1, 11 }, [_]u64{ 3, 47 }) |part, passages, in_all| {
+        const lengths = part.opened.engine.lexical_index.document_lengths;
+        try std.testing.expectEqual(passages, lengths.len);
+        var sum: u64 = 0;
+        for (lengths) |length| sum += length;
+        try std.testing.expectEqual(in_all, sum);
+        const average = @as(f32, @floatFromInt(sum)) / @as(f32, @floatFromInt(lengths.len));
+        averages += average * @as(f32, @floatFromInt(lengths.len));
+    }
+    try std.testing.expect(@as(u32, @bitCast(averages / 12)) != @as(u32, @bitCast(@as(f32, 50) / 12)));
+    _ = try expectAsFresh(&opened, scenario, &.{ "vemt", "tarn", "wick", "glorb zorv", "plim skiff quass", "brindle", "vemt tarn plim" });
+}
+
+test "S8-T65: a part whose every file is dead adds nothing" {
+    const old = File{ .root = "a", .path = "notes/shed.md", .text = "The quass barrel stands in the gravel shed.\n" };
+    const older = File{ .root = "a-b", .path = "log/pit.md", .text = "Gravel by the cartload.\n" };
+    const gone = &[_][]const u8{ "a/notes/shed.md", "a-b/log/pit.md" };
+    for ([_]Scenario{
+        .{ .parts = .{ &.{ old, older }, &.{ kept_tarn, kept_quay } }, .dead = .{ gone, &.{} }, .live = &.{ kept_tarn, kept_quay } },
+        .{ .parts = .{ &.{ kept_tarn, kept_quay }, &.{ old, older } }, .dead = .{ &.{}, gone }, .live = &.{ kept_tarn, kept_quay } },
+    }) |scenario| {
+        var opened: Opened = undefined;
+        try opened.init(scenario, .none);
+        defer opened.deinit();
+        _ = try expectAsFresh(&opened, scenario, &.{ "brindle", "gravel shed brindle", "quass skiff", "pit log quay" });
+        try expectPaths(try answer(&opened, "gravel cartload", everything), &.{});
+    }
+}
+
+// ------------------------------------------------------------ every word ---
+
+/// A word's live entries, each written out as one line.
+const Words = std.StringArrayHashMapUnmanaged(std.ArrayList([]const u8));
+
+/// Add the live entries of every word of one index: the file, the passage, its
+/// length, the word's count in it and every place with its span in the text.
+fn addEntries(arena: std.mem.Allocator, into: *Words, engine: engine_module.Engine, dead: ?[]const bool) !void {
+    const index = engine.lexical_index;
+    const tables = try postings.buildPositionTables(arena, index);
+    var cursor = try index.cursorFrom(0, try index.allocTermBuffer(arena));
+    while (try cursor.next()) |entry| {
+        var list = try index.listOf(entry, arena);
+        defer list.release();
+        var at = tables.term_starts[entry.ordinal];
+        for (list.items) |posting| {
+            const places = try arena.alloc(u32, posting.term_frequency);
+            var place: u32 = 0;
+            for (places) |*out| {
+                place += postings.readVarint(index.positions.?.positions, &at).?;
+                out.* = place;
+            }
+            const d = posting.document_index;
+            if (dead) |flags| if (flags[d]) continue;
+            const document = engine.documents[d];
+            const length = index.document_lengths[d];
+            const spans = postings.readTokenSpans(index, tables, d, try arena.alloc(postings.TokenSpan, length));
+            var line = std.ArrayList(u8).empty;
+            try line.print(arena, "{s} {s} {d}-{d} length {d} count {d} at", .{ document.path, document.id, document.start_line, document.end_line, length, posting.term_frequency });
+            for (places) |p| try line.print(arena, " {d}:{d}+{d}", .{ p, spans[p].start, spans[p].length });
+            const found = try into.getOrPut(arena, entry.term);
+            if (!found.found_existing) {
+                found.key_ptr.* = try arena.dupe(u8, entry.term);
+                found.value_ptr.* = .empty;
+            }
+            try found.value_ptr.append(arena, line.items);
+        }
+    }
+}
+
+fn lineBefore(_: void, a: []const u8, b: []const u8) bool {
+    return std.mem.order(u8, a, b) == .lt;
+}
+
+test "S8-T65: every word's live entries in the two parts are the fresh index's, over the forty seeds" {
+    var words_compared: usize = 0;
+    var entries: usize = 0;
+    var unasked: usize = 0;
+    for (0..seeds) |seed| {
+        var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        var prng = std.Random.DefaultPrng.init(0x865 + seed);
+        const random = prng.random();
+        const scenario = try randomScenario(arena, random);
+        const queries = try randomQueries(arena, random, queries_a_seed);
+        var asked: std.StringHashMapUnmanaged(void) = .empty;
+        for (queries) |query| {
+            for (try analyzer_v2.tokenize(arena, query)) |token| try asked.put(arena, token, {});
+        }
+        var opened: Opened = undefined;
+        try opened.init(scenario, .none);
+        defer opened.deinit();
+        var fresh: Words = .empty;
+        try addEntries(arena, &fresh, opened.fresh.service.engine, null);
+        var parts: Words = .empty;
+        for (opened.set.parts) |part| try addEntries(arena, &parts, part.opened.engine, part.dead);
+        try std.testing.expectEqual(fresh.count(), parts.count());
+        for (fresh.keys(), fresh.values()) |word, want| {
+            const got = parts.get(word) orelse {
+                std.debug.print("seed {d}: no live entry of \"{s}\" in the parts\n", .{ seed, word });
+                return error.TestUnexpectedResult;
+            };
+            std.sort.pdq([]const u8, want.items, {}, lineBefore);
+            std.sort.pdq([]const u8, got.items, {}, lineBefore);
+            std.testing.expectEqual(want.items.len, got.items.len) catch |err| {
+                std.debug.print("seed {d}: word \"{s}\"\n", .{ seed, word });
+                return err;
+            };
+            for (want.items, got.items) |a, b| try std.testing.expectEqualStrings(a, b);
+            words_compared += 1;
+            entries += want.items.len;
+            if (!asked.contains(word)) unasked += want.items.len;
+        }
+    }
+    std.debug.print("S8-T65: {d} words compared over {d} seeds, {d} live entries equal, {d} of them of a word no question of its seed asks\n", .{ words_compared, seeds, entries, unasked });
+    // The comparisons were of something, words no question asks among them.
+    try std.testing.expect(words_compared > 300);
+    try std.testing.expect(entries > 2_000);
+    try std.testing.expect(unasked > 300);
 }
 
 test "S8-T65: each planted fault of the join makes some answer differ from the fresh index's" {
