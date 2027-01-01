@@ -581,6 +581,74 @@ test "S6-T92: today a move onto an occupied path replaces the file there and the
         .ok => return error.TestUnexpectedResult,
         .failed => |failure| try std.testing.expectEqual(source.Code.not_found, failure.code),
     }
+    // The profile under the new path is the moved file's; the old path is refused.
+    {
+        const request = (try ops.parseObject(a, "{\"root_id\":\"home\",\"path\":\"plan.md\"}")).ok;
+        const text = switch (try ops.profileOf(a, scoped.service, request, .{})) {
+            .ok => |text| text,
+            .failed => return error.TestUnexpectedResult,
+        };
+        const profile = (try std.json.parseFromSliceLeaky(std.json.Value, a, text, .{})).object.get("profile").?.object;
+        try std.testing.expectEqualStrings(&hex(moving), profile.get("content_hash").?.string);
+        // The stored part of the record: the title and the headings are the moved file's.
+        try std.testing.expectEqualStrings("Draft", profile.get("title").?.string);
+        const headings = profile.get("headings").?.array.items;
+        try std.testing.expectEqual(@as(usize, 1), headings.len);
+        try std.testing.expectEqualStrings("Draft", headings[0].string);
+        var kestrel = false;
+        for (profile.get("terms").?.array.items) |term| {
+            try std.testing.expect(!std.mem.eql(u8, term.string, "quincunx"));
+            if (std.mem.eql(u8, term.string, "kestrel")) kestrel = true;
+        }
+        try std.testing.expect(kestrel);
+        const old = (try ops.parseObject(a, "{\"root_id\":\"home\",\"path\":\"draft.md\"}")).ok;
+        switch (try ops.profileOf(a, scoped.service, old, .{})) {
+            .ok => return error.TestUnexpectedResult,
+            .failed => |failure| try std.testing.expectEqual(ops.Code.not_found, failure.code),
+        }
+    }
+}
+
+test "S6-T92: today a move onto an occupied path keeps the moved file's labels, not those of the file it replaces" {
+    for ([_]bool{ true, false }) |moving_labelled| {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        const roots = "[{\"root_id\":\"home\",\"kind\":\"host\"}]";
+        const moving = "# Draft\n\nThe kestrel count for the orchard.\n";
+        _ = try f.applyOk(try joinChanges(a, roots, &.{
+            try add(a, "home", "draft.md", moving, if (moving_labelled) "[\"adults\"]" else ""),
+            try add(a, "home", "plan.md", "# Plan\n\nThe quincunx layout for the beds.\n", if (moving_labelled) "" else "[\"adults\"]"),
+        }), .{});
+        const moved = try f.applyOk("{\"changes\":[{\"op\":\"move\",\"root_id\":\"home\",\"path\":\"plan.md\",\"moved_from\":\"draft.md\"}]}", .{});
+        try std.testing.expectEqual(@as(usize, 1), moved.moved);
+        try std.testing.expectEqual(@as(usize, 1), moved.documents);
+
+        const scoped = try f.opened();
+        for ([_]scope.Request{ .{}, .{ .principal_labels = &.{"adults"} } }) |caller| {
+            const sees: usize = if (!moving_labelled or caller.principal_labels.len != 0) 1 else 0;
+            for ([_][]const u8{ "kestrel", "quincunx" }, [_]usize{ sees, 0 }) |word, wanted| {
+                try std.testing.expectEqual(wanted, (try searchPaths(scoped, a, word, caller)).len);
+                switch (try scoped.find(a, .{ .query = word }, caller)) {
+                    .ok => |answer| try std.testing.expectEqual(wanted, answer.hits.len),
+                    .failed => return error.TestUnexpectedResult,
+                }
+                const scanned = try scoped.scan(a, .{ .pattern = word }, caller);
+                try std.testing.expectEqual(wanted, scanned.outcome.ok.hits.len);
+            }
+            try std.testing.expectEqual(sees, (try scoped.listFiles(a, caller, null, null)).len);
+            switch (try scoped.readSpan(a, caller, "home", "plan.md", 1, 3, 0)) {
+                .ok => |span| {
+                    try std.testing.expectEqual(@as(usize, 1), sees);
+                    try std.testing.expectEqualStrings(moving, span.text);
+                },
+                .failed => |failure| {
+                    try std.testing.expectEqual(@as(usize, 0), sees);
+                    try std.testing.expectEqual(source.Code.not_found, failure.code);
+                },
+            }
+        }
+    }
 }
 
 test "S3-T3: a content hash mismatch rejects that change; the rest is published" {

@@ -212,6 +212,39 @@ test "S6-T92: a scan hit on a line over read_span's byte limit: read_span refuse
     }
 }
 
+// The pages say "at most 400 lines including context and 256 KiB" and do not say whether a line's terminator
+// counts toward the bytes. Today it does, and this test records that.
+test "S6-T92: today read_span's 262,144-byte limit counts the line terminator: a line of exactly that with it is read, one byte more is refused" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const limit = 256 * 1024;
+    const at_limit = try a.alloc(u8, limit);
+    @memset(at_limit, 'x');
+    at_limit[limit - 1] = '\n';
+    const over = try a.alloc(u8, limit + 1);
+    @memset(over, 'y');
+    over[limit] = '\n';
+    try applyText(a, tmp.dir, "log.txt", try std.mem.concat(a, u8, &.{ at_limit, over }));
+    const opened = try snapshot_open.openScoped(a, io, tmp.dir);
+    const service = service_module.Service{ .engine = opened.engine, .folder = opened.folder };
+
+    const first = (try ops.parseObject(a, "{\"root_id\":\"shore\",\"path\":\"log.txt\",\"start_line\":1,\"end_line\":1}")).ok;
+    const span = switch (try ops.readSpan(a, service, first, .{})) {
+        .ok => |text| try std.json.parseFromSliceLeaky(std.json.Value, a, text, .{}),
+        .failed => return error.TestUnexpectedResult,
+    };
+    try testing.expectEqualStrings(at_limit, span.object.get("text").?.string);
+
+    const second = (try ops.parseObject(a, "{\"root_id\":\"shore\",\"path\":\"log.txt\",\"start_line\":2,\"end_line\":2}")).ok;
+    switch (try ops.readSpan(a, service, second, .{})) {
+        .ok => return error.TestUnexpectedResult,
+        .failed => |failure| try testing.expectEqual(ops.Code.capacity, failure.code),
+    }
+}
+
 test "S6-T24 scan: a generation without source bytes is refused with capacity, as read_span is" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
