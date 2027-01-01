@@ -43,6 +43,7 @@ It holds what others have published on eight questions that matter to this engin
 | [alternates-for-a-question-in-published-work.md](alternates-for-a-question-in-published-work.md) | Other words added to a question when it is asked: where they come from, what each way costs, and which ways are proved to keep exact matches first; read for [S8-T73](../../tasks/S8-T73.md) |
 | [independent/](independent/README.md) | The reviewing agent's own register of research and its records of scratch models, kept as it wrote them ([S8-T45](../../tasks/S8-T45.md)). Not adopted by standing here |
 | [merging-parts-in-published-work.md](merging-parts-in-published-work.md) | What others know about merging an index's parts, held against the model of incremental updates; options for the form on disk; read for [S8-T67](../../tasks/S8-T67.md) |
+| [what-a-small-reader-needs-in-published-work.md](what-a-small-reader-needs-in-published-work.md) | What the number, order, copies, near misses and wording of passages do to a small model's answers, and when it refuses; read for [S8-T76](../../tasks/S8-T76.md). **Not to be opened by whoever writes questions for [C0](../tasks/C0-held-out-evidence-set.md)** |
 | [benchmark-protocol.md](benchmark-protocol.md) | Total resources for each correctly grounded answer |
 | [papers.md](papers.md) | Three directions a paper could take, and what would end each |
 
