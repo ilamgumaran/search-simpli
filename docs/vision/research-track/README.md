@@ -18,6 +18,7 @@ It holds what others have published on eight questions that matter to this engin
 | --- | --- |
 | [sources-1-exact-and-elastic.md](sources-1-exact-and-elastic.md) | Researcher one, as written: finding the first *k* exactly with less work, stopping and going on |
 | [sources-2-storing-and-changing.md](sources-2-storing-and-changing.md) | Researcher two, as written: storing and changing an index, crashes, flash |
+| [building-within-fixed-memory-in-published-work.md](building-within-fixed-memory-in-published-work.md) | What papers and three search libraries say about building an index within a fixed memory and joining its parts, and whether the joined files equal a one-pass build; handed in by a second session, verified for [S8-T78](../../tasks/S8-T78.md) |
 | [sources-3-vectors-and-judging.md](sources-3-vectors-and-judging.md) | Researcher three, as written: vectors by cost, how evidence for an answer is judged |
 | [sources-4-stopping-and-sufficiency.md](sources-4-stopping-and-sufficiency.md) | When a search may stop, and what counts as enough; read for [S8-T15](../../tasks/S8-T15.md) |
 | [hyp-1-bounds-for-any-plan.md](hyp-1-bounds-for-any-plan.md) | Bounds that hold for every plan in binary32; the fault in the store's page |
