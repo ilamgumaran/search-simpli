@@ -168,3 +168,5 @@ All marks are the researcher's **proposals** unless a source is named.
 2. 2c, because its figure goes into 2a. Then 2d.
 3. 2b's model of order. It belongs to today's publish and need not wait for a delta.
 4. A prototype of two parts, only if 2a passes, and after the waiting list is mended.
+
+*(Added 31 December 2026, [S8-T66](../../tasks/S8-T66.md): the models of 2a, 2d and 2b were run once, by the marks above: [the models, run](hyp-2-the-models-run.md). 2c was not run.)*

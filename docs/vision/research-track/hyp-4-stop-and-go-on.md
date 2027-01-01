@@ -97,3 +97,5 @@ All marks are the researcher's **proposals**.
 2. **4a's count on the invented tree.** Like 1a it needs no decision, download or phone.
 3. The proof for caps, only if the count passes.
 4. Nothing in the engine before a named need.
+
+*Added 31 December 2026 ([S8-T71](../../tasks/S8-T71.md)): 4a was searched for a counter-example [on paper](hyp-4-on-paper.md). Inside the registered question (folders, the default order, at most one cap) neither the author (2,397,884 stops) nor the tester (81,752,976) found one, on small trees. What breaks lies outside it: a second cap in the leaf, `per_file` with `collapse`, an order that does not begin with the score, ranks and counts, and rights. Nothing above was changed.*

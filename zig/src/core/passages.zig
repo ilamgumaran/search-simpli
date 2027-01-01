@@ -310,9 +310,11 @@ pub fn findCopies(
 /// matched the query (a body score beside any title part), or, with a query
 /// vector, the vector channel ranked it. A result found by its file's title
 /// alone takes no part: it is never left out as a copy, is never another's
-/// copy, and lists none.
+/// copy, and lists none. Beside a title part the body match is
+/// `body_matched`, the body scorer's own answer (S6-T94): a small body score
+/// can be lost in the f32 sum that `lexical_score` is.
 pub fn takesPart(result: hybrid.Result, with_vector: bool) bool {
-    if (result.lexical_score > (result.title_score orelse 0)) return true;
+    if (if (result.title_score != null) result.body_matched else result.lexical_score > 0) return true;
     return with_vector and result.semantic_rank != null;
 }
 
@@ -336,6 +338,26 @@ pub fn collapseInto(allocator: std.mem.Allocator, documents: []const hybrid.Docu
         kept += 1;
     }
     return kept;
+}
+
+test "takesPart: a body match lost in the sum beside the title part still takes part (S6-T94)" {
+    // A body score under half a unit of the title part: the f32 sum is the
+    // title part, bit for bit.
+    const title: f32 = 72.0;
+    const sum: f32 = title + @as(f32, 3.0e-6);
+    try std.testing.expectEqual(@as(u32, @bitCast(title)), @as(u32, @bitCast(sum)));
+    var result = hybrid.Result{ .document_index = 0, .document_id = "a", .path = "a.md", .start_line = 1, .end_line = 1, .lexical_score = sum, .semantic_score = 0, .lexical_rank = 1, .semantic_rank = null, .fused_score = 1, .title_score = title, .body_matched = true };
+    try std.testing.expect(takesPart(result, false));
+    // Found by its title alone: the same scores, no body match.
+    result.body_matched = false;
+    try std.testing.expect(!takesPart(result, false));
+    // The vector clause stands.
+    result.semantic_rank = 1;
+    try std.testing.expect(takesPart(result, true));
+    // No title part: the score is the body's.
+    result.semantic_rank = null;
+    result.title_score = null;
+    try std.testing.expect(takesPart(result, false));
 }
 
 test "the whitespace rule" {

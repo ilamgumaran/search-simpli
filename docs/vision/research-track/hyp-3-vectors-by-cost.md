@@ -118,3 +118,5 @@ All marks are the researcher's **proposals** unless a source is named.
 2. 3a on real vectors, once the maintainer has allowed a model and a corpus.
 3. 3b, once the phones and the agreed time are given.
 4. 3c, with 3a's vectors.
+
+*31 December 2026, S8-T69:* what is already published about 3a, with a verdict (done in part) and a proposal, stands in [HYP-3: what is already published](hyp-3-what-is-published.md). Nothing above this line was changed.
