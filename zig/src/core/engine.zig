@@ -498,8 +498,10 @@ pub const Engine = struct {
                 const results = try hybrid.searchSparseTraced(title_field.Titled(postings.SparseScorer), allocator, &titled, query_vector, engine.documents, result_output, options, trace);
                 for (results) |*result| {
                     result.title_score = titled.titleOf(result.document_index);
-                    // S6-T94: the body's own score, for `passages.takesPart`.
-                    if (result.title_score != null) result.body_matched = scorer.scoreOf(result.document_index) > 0;
+                    // S6-T94: whether the body matched, for `passages.takesPart`.
+                    // A sum above the title part shows it; the body scorer is
+                    // asked only where the sum does not.
+                    if (result.title_score) |part| result.body_matched = result.lexical_score > part or scorer.scoreOf(result.document_index) > 0;
                 }
                 return results;
             }

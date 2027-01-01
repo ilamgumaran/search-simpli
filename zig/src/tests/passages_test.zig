@@ -472,15 +472,17 @@ test "collapse under content: a copy leaves when its body score is lost in the s
     // words, `ledger` once) among one-word files that all hold `ledger`. Its
     // rarity, and so the body score, falls as the files grow: beside a title
     // part near 50 a body score under 1.9e-6 vanishes in the f32 sum. With the
-    // 1,500 files everyone sees it does not; with the 1,000 more of the label
-    // it does.
+    // 1,500 files everyone sees it does not; with the 2,000 more of the label
+    // it does, and is then under 1.0e-6 too, so the flag must ask for a score
+    // above zero. The same question with `ledger` misspelt reaches the body
+    // through a fold group (`ledgers`) and through a fuzzy one (`ledgr`).
     const a = std.testing.allocator;
     var arena_state = std.heap.ArenaAllocator.init(a);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const stem = "quillon-brastle-vexmoor-tandrel-ospiry-fennick-golvane-drumlet";
     const long = "ledger" ++ " k" ** 499 ++ "\n";
-    const set = try arena.alloc(File, 2500);
+    const set = try arena.alloc(File, 3500);
     set[0] = .{ .root = "home", .path = "alpha/" ++ stem ++ ".md", .text = long };
     set[1] = .{ .root = "home", .path = "beta/" ++ stem ++ ".md", .text = long };
     set[2] = .{ .root = "home", .path = "quillon-strayx.md", .text = "ledger\n" };
@@ -492,19 +494,31 @@ test "collapse under content: a copy leaves when its body score is lost in the s
     };
     var fixture = try Fixture.open(set);
     defer fixture.close();
-    const question = "ledger quillon brastle vexmoor tandrel ospiry fennick golvane drumlet";
+    const names = " quillon brastle vexmoor tandrel ospiry fennick golvane drumlet";
     const want = "home/alpha/" ++ stem ++ ".md:1-1 also[home:home/beta/" ++ stem ++ ".md:1]\n" ++
         "home/quillon-strayx.md:1-1 also[";
-    for ([_][]const u8{
-        "{\"retrieval_mode\":\"lexical\",\"collapse\":\"exact\"}",
-        "{\"retrieval_mode\":\"lexical\",\"collapse\":\"exact\",\"principal_labels\":[\"tenant:acme\"]}",
-    }) |options| {
-        const got = try fixture.lines(question, 2, options);
-        defer a.free(got);
-        std.testing.expect(std.mem.startsWith(u8, got, want)) catch |err| {
-            std.debug.print("options {s}\n{s}\n", .{ options, got });
-            return err;
-        };
+    for (
+        [_][]const u8{ "ledger" ++ names, "ledgers" ++ names, "ledgr" ++ names },
+        // The misspelt questions do form a group: fold's, then fuzzy's.
+        [_]?[]const u8{ null, "also searched as: ledger", "also searched: ledger" },
+    ) |question, group| {
+        for ([_][]const u8{
+            "{\"retrieval_mode\":\"lexical\",\"collapse\":\"exact\"}",
+            "{\"retrieval_mode\":\"lexical\",\"collapse\":\"exact\",\"principal_labels\":[\"tenant:acme\"]}",
+        }) |options| {
+            const report = try fixture.raw(question, 2, options);
+            defer a.free(report);
+            if (group) |message|
+                try std.testing.expect(std.mem.indexOf(u8, report, message) != null)
+            else
+                try std.testing.expect(std.mem.indexOf(u8, report, "also searched") == null);
+            const got = try fixture.lines(question, 2, options);
+            defer a.free(got);
+            std.testing.expect(std.mem.startsWith(u8, got, want)) catch |err| {
+                std.debug.print("{s}\noptions {s}\n{s}\n", .{ question, options, got });
+                return err;
+            };
+        }
     }
 }
 
