@@ -1,0 +1,58 @@
+# Reuse visibility decisions, not decoded posting lists
+
+1 January 2027. Proposed independent research. Main read: `8147c303e7585b83afe5c9198d674b005fc23145`. [S6-T93](../../../tasks/S6-T93.md), S8-T56 and S8-T65. No engine built, no corpus or held-out cases read. The founding objective and eleven principles remain unchanged.
+
+## The problem
+
+S6-T93 establishes a narrow-scope regression at 100,000 files: repeated five-word `content` 17.87 to 24.93 ms from 0.14.9 to 0.14.11. Its proposed decoded-list cache change was correctly withdrawn: on a hard invented vocabulary where lists overflow the 8 MiB cache its tester measured 150.8 vs 20.2 ms for a ten-word nonexistent-folder question, and it loses a corruption refusal. The faster broad-scope path should stay. Particularly relevant to later alternate-term expansion: each extra candidate word may repeat many checks of the same posting's document.
+
+S6-T93's sampled five-word narrow query spent about 66% of its time in `hybrid.isAuthorized`, while the new repeated decode was about 19%. The small vocabulary's measured five-word case counted 2,653 lists / 778,111 postings. Do not fix only the decoding symptom by filling the cache with negative lists.
+
+**A smaller option:** ask whether a posting's document is eligible once, on demand, *within this query only*. Keep walking exactly the same encoded postings. Do not persist an answer across requests, scope changes, handles or generations. This addresses repeated authorization/prefix work even when the posting-list cache is too small, rather than increasing cache size.
+
+Source: [`fuzzy.zig:300–349`](https://github.com/ilamgumaran/search-simpli/blob/8147c303e7585b83afe5c9198d674b005fc23145/zig/src/core/fuzzy.zig#L300-L349) already keeps a per-call *term* boolean in `ScopeAnswers`; each term's walk still tests `hybrid.inScope` per posting. [`hybrid.zig:102–106`](https://github.com/ilamgumaran/search-simpli/blob/8147c303e7585b83afe5c9198d674b005fc23145/zig/src/core/hybrid.zig#L102-L106) checks root mask, path byte prefix, all required labels. [`scope.zig:446–498`](https://github.com/ilamgumaran/search-simpli/blob/8147c303e7585b83afe5c9198d674b005fc23145/zig/src/core/scope.zig#L446-L498) already has group visibility when statistics exist, but its collection excludes the path prefix; never substitute the collection for the full predicate. Statistics use an exact fallback for roots with more than 64 label groups.
+
+## Alternatives and invariant
+
+- A: existing per-posting check, early stop at first visible posting.
+- B: when the already-built `Statistics`/`View` can safely answer root and label visibility for a document, use its group flag and still check the exact prefix; for ungrouped documents use the whole original predicate. **Do not build a new statistics table just for this.** Verify that the view and mask identify the same scope and live version.
+- C: adaptive 2-bit query-local memo, one document ordinal: unknown, denied, allowed. Evaluate the *original* full predicate on the first touch, then use its result. Allocate only after a threshold of actual visited postings and only if it fits the caller's remaining scratch cap; if it does not fit or allocation fails, continue as A. No index format, stored forward lists, persistent or shared cache. The question with cheap first-hit scans should never allocate.
+- D: B plus C, if B's view already exists. Keep the smallest one that passes measurement.
+
+For a pinned immutable part, fixed options including exact trusted root mask, labels, prefix, future dead-file mask, the full predicate F(d) is a function of that part's document ordinal. A memo value is written only from F(d), so induction gives the same boolean for every visit and therefore the same first matching posting or absence. Must still pass through the original posting decoder and bounds/format checks **before** using the memo, and never skip a term's list because the memo says no. This does not assert detection of corruption of document metadata during an open handle; that remains subject to the documented immutable snapshot rule. It must not lose existing decoder refusals. Distinct parts need distinct scratch maps; equal ordinals are not equal records. Title handling and scoped df remain as today initially; do not apply a path-prefix predicate to the collection's prefix-independent BM25 counts. With mutable authorization, use the frozen request's authorized view only; never reuse across a new principal or permission epoch.
+
+[Lucene's QueryBitSetProducer](https://lucene.apache.org/core/10_3_1/join/org/apache/lucene/search/join/QueryBitSetProducer.html) and [Elasticsearch's segment-scoped filter cache](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/node-query-cache-settings) establish the prior art for filter bitsets. This proposal is a deliberately smaller *call-local, lazy* alternative that retains streaming validation and does not require cache invalidation across generations. No invention claim about bitsets.
+
+## Small invented-data probe (model)
+
+200,100 documents, 2,653 lists of 293 distinct sorted random ordinals (777,329 postings, intentionally near the S6-T93 measured count, not its corpus). Four abstract roots, three with four label sets each and one with 255 possible nonempty label sets (exact fallback). Required and principal labels abstracted to all-of bit masks, prefix to an exact bucket, not the product's byte-prefix algorithm. Model B counts only group checks done while probing, not the cost of creating a real group's table. The threshold of 8,192 and 65,536-byte scratch cap are illustrative choices fixed in this probe, not proposed production defaults. No actual posting decoder, allocation timing or scorer is modeled.
+
+```js
+let seed=0x26f1823;function rnd(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return seed>>>0}
+const N=200100,T=2653,L=293,threshold=8192,cap=65536;
+const docs=Array.from({length:N},(_,i)=>({r:i%4,g:i%4===3?1+(rnd()%255):1<<(rnd()%4),p:rnd()%128}));
+const lists=Array.from({length:T},()=>{let v=new Set();while(v.size<L)v.add(rnd()%N);return [...v].sort((a,b)=>a-b)});
+const qs=[{name:"no label",roots:15,labels:0,p:-1},{name:"missing prefix",roots:15,labels:255,p:128},{name:"narrow mixed",roots:3,labels:1,p:7},{name:"all visible",roots:15,labels:255,p:-1},{name:"rare small",roots:8,labels:1,p:7,limit:8}];
+function run(q,mode, fault=-1){let visited=0,checked=0,labels=0,prefix=0,hits=0,cache=null,refs=[],group=new Map();function direct(i){checked++;let d=docs[i];if(!(q.roots>>d.r&1))return false;prefix++;if(q.p!==-1&&d.p!==q.p)return false;labels++;return (d.g&q.labels)===d.g}
+function eligible(i){if(!mode.includes("group")||docs[i].r===3)return direct(i);let d=docs[i],key=d.r*256+d.g;if(!group.has(key)){labels++;group.set(key,!!(q.roots>>d.r&1)&&(d.g&q.labels)===d.g)}if(!group.get(key))return false;prefix++;return q.p===-1||d.p===q.p}
+for(let list of lists.slice(0,q.limit??T)){let held=false;for(let i of list){visited++;if(visited===fault)return {fault:visited};if(mode.includes("memo")&&visited>threshold&&!cache&&Math.ceil(N/4)<=cap)cache=new Uint8Array(Math.ceil(N/4));let c=cache?cache[i>>2]>>(2*(i&3))&3:0;if(c){hits++;held=c===2}else {held=eligible(i);if(cache)cache[i>>2]|=(held?2:1)<<(2*(i&3))}if(held)break}refs.push(held)}return {visited,checked,labels,prefix,hits,bytes:cache?.length??0,refs}}
+let rows=[],compared=0,plants=0;for(let q of qs){let a=run(q,"direct");let row={q:q.name};for(let mode of ["direct","group","memo","group+memo"]){let d=run(q,mode);if(d.refs.some((v,i)=>v!==a.refs[i])||d.visited!==a.visited)throw Error("wrong "+q.name);if(mode!=="direct")compared+=d.refs.length;delete d.refs;row[mode]=d;for(let f of [1,Math.floor(a.visited/2),a.visited]){if(run(q,mode,f).fault!==f)throw Error("fault lost");plants++}}rows.push(row)}console.log({rows,compared,plants});
+```
+
+Observed model outputs; each row has identical posting visits and per-term held answers in every arm. Expensive predicate operations, not latency. Group arm may check labels before prefix (the direct arm checks prefix first), counted separately.
+
+| Query shape | Visits all arms | Label checks A / B / C / D | Prefix checks A / B / C / D | C/D memo bytes |
+| --- | ---: | ---: | ---: | ---: |
+| No label | 777,329 | 777,329 / 194,618 / 203,981 / 51,002 | 777,329 / 194,606 / 203,981 / 50,990 | 50,025 |
+| Missing prefix | 777,329 | 0 / 12 / 0 / 12 | 777,329 / 777,329 / 203,981 / 203,981 | 50,025 |
+| Narrow mixed | 671,794 | 2,742 / 12 / 812 / 12 | 335,535 / 83,433 / 100,325 / 25,061 | 50,025 |
+| Every label and root, no prefix | 2,653 | 2,653 / 674 / 2,653 / 674 | 2,653 / 2,653 / 2,653 / 2,653 | 0 |
+| Eight lists, rare scope | 2,344 | 4 / 16 / 4 / 16 | 561 / 561 / 561 / 561 | 0 |
+
+31,860 held-result comparisons, no differences. 60 injected abstract stream failures at first, middle or last visited posting were reached in every arm. This last check shows the model's own ordering only, not corruption testing of Zig. In the heavy negative case C avoids 573,348 repeat full checks, about 74%; D reduces label evaluations substantially *if* pre-existing groups suffice. With all labels, cheap first hits, and rare short queries, C allocates nothing. B can even add low-value label work in a selective-prefix query; decide by measured costs, not number of calls alone. Every arm still decodes/visits the same postings. 50 KB is small against 8 MiB but not zero, and at 1,036,061 passages a dense 2-bit map would cost 259,016 bytes per active query, so the cap here would refuse it. Do not extrapolate the saved time from the 66% sample.
+
+## Proposed next gate
+
+Leave 0.14.11 unchanged. This is a reversible test-only prototype before any optimization, independently of the on-disk incremental change. First try B on the existing group view and C on the full predicate; if neither wins, stop. Test D only if useful. Compare to unchanged 0.14.11, cold and repeated queries, scope skew, rare and frequent terms, absent and actual narrow prefixes, mixed principal labels, no-label phones, dense and sparse near spellings, natural as well as deliberate high-overlap vocabularies, 100 MB and 1 GB existing fixtures, concurrent callers; no full load run yet. Randomize process/paths, use paired identical-library null controls as S6-T93 did. Measure full query p50/p95 and peak aggregate scratch, not just `readHeld`; decoding visits, predicate calls, cache pressure and allocations too. Include entire response and refusal equality against the current path and the fresh-snapshot oracle, including fuzzy/fold title-only matches, path root `a` vs `a-b`, all-of multiple labels, empty prefixes, current/old snapshots, two parts sharing ordinal zero, dead file, >64 groups, decoder faults at first/middle/late postings, allocation fallback and concurrent callers. Probe changed-under-open memory only as documented; no new lost refusal. Zero result/ordering/statistics/permission differences and no new loss of existing refusal. Proposed stop if full-query gains fail to justify scratch or cheap-query/other-caller regressions exceed the existing measurement noise; agree numerical marks before measuring. Per-call budget from the same host resource decision, not a global cache. If the bounded dense map is too large, use A/B; paged maps are a later option only if real scale needs them.
+
+This is a support optimization for searchable deltas and semantic alternates, not evidence that wider search itself improves quality. S8-T74's 0 of 120 alternate settings still stands. A better host-provided term source and explicitly separate exact/alternate evidence budgets would need their own quality trial; do not adopt a default expansion.
