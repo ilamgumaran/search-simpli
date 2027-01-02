@@ -313,3 +313,150 @@ Nothing is filed.
 - The engine was run through `find` and the default asking, over 40 small files of one passage. Not run: near spellings, several passages in a file, a root's label, an import, the library's door, `mcp`.
 - That the engine stores no answer rests on a search of its source, and on the files that open an index, in part.
 - Whether the list of what the default asking needs is whole. It was read in outline.
+
+## The comment of 2 January 2027, answered
+
+Written 2 January 2027 for [S8-T89](../../tasks/S8-T89.md) by Claude Opus 5.6. **Nothing here is adopted, registered, filed or decided.** The marks are this page's; *(the comment)* is the reviewer's. No engine was built or run.
+
+**In short.**
+
+1. **With the comment's two changes planted, the model shows that two more parts are needed:** the number of passages, and the words' counters *(model)*. The whole certificate and the roster stay without a wrong answer.
+2. **The comment's last point is right, and it corrects this page.** A word's count can never be shown to be needed: it follows from the counters. We had asked that leaving it out "must be caught". No honest test can do that.
+3. **The policy's counter is needed only if a policy can change without touching a file.** By the page's rule for files it follows from the others.
+4. **Counters, or versions with counts: one of the two is enough.** The page words both. The program holds no version in its key.
+5. **Step 5 of incremental updates does not exist yet, and does not help every request.** It would spare reading when an index is opened again after an update. This page said more than the design does.
+6. **No new question to the maintainer.**
+
+### The comment, whole
+
+> Thank you for the exact replication and built-engine tests. I accept the S8-T88 corrections: the planted 4,385 errors were score-only for the original seed, the oracle was too weak to isolate most dependencies, and the cache remains parked under D6. The real 1 GB timings and roster sizes make a general cache a poor next investment; do not build it on these toy counts. Preserve only the dependency lesson for F-45 and measure the existing incremental step 5 open/first-query costs, which benefit every request. If real repeat measurements ever justify reopening D6, count locally without logging raw query text; plant same scoped N and total lengths/df with candidate membership swapped, and N changed while total lengths and df remain equal (split a nonmatching passage into two); require separate identity/score/coverage and whole-roster checks. Some mutations make counters redundant by construction, so the ablation should explicitly separate independently necessary inputs from deliberately redundant guards, not require impossible failures. No additional cache task or new decision sought now.
+
+### Statement by statement
+
+Proposals are no statements of fact; they come [below](#the-comments-proposals-beside-the-repository).
+
+| # | The comment | |
+| --- | --- | --- |
+| C1 | An exact replication, and tests on a built engine | **Right.** What was run is a port of the page's program, not the program itself |
+| C2 | The 4,385 were wrong in scores only, for the original seed | **Right** *(model)*. Over the five other seeds 22 of 21,837 had other passages or another order |
+| C3 | "The oracle was too weak to isolate most dependencies" | **Wrong in part.** This page lays it on the *changes*: "the parts cover for each other". Our own oracle found the same noughts. Held against the planted changes, it finds the faults at once. One weakness of the comparison is real: it looked at ten results ([below](#ten-results-or-the-whole-list)) |
+| C4 | The cache remains parked under D6 | **Right.** Parked by the maintainer on 23 December 2026 |
+| C5 | "The real 1 GB timings and roster sizes" | **Wrong in part.** The times are measured: one host, one run, invented text. No roster was built. The sizes are passages that hold each word, added up, so an upper bound for a question of several words |
+| C6 | They make a general cache a poor next investment | **Not checkable here:** a judgement. This page reasons the same way, and [S8-T88](../../tasks/S8-T88.md)'s ruling 17 says it is no verdict |
+| C7 | These are toy counts | **Right.** The page says so itself |
+| C8 | There is a dependency lesson for F-45 | **Right:** point 5 of what this page offers. F-45 itself is about something else, one popular partition and its load. Its limit already says "cached answers by plan **and generation**" |
+| C9 | "The existing incremental step 5" | **Wrong in part.** The costs exist. The step is a line in a [proposed design](../design/incremental-updates.md#a-path-of-steps), with nothing built. Today each update writes the whole index, so there is no unchanged base to keep before step 3 *(reasoning)* |
+| C10 | The first question's cost belongs to step 5 | **Wrong in part.** The step names the reading at an open: 184.6 and 1,830.4 MB less *(measured size)*. The first question's own work, a key for every word and the titles, is another cost *(measured baseline)*, and the step does not name it |
+| C11 | These costs "benefit every request" | **Wrong in part.** A running server opens again only when `MANIFEST` has changed; otherwise a request pays only a look at that file *(code)*. So it helps the first question after an update. **The fault is ours first:** this page says above that step 5 "goes at that cost and helps every question". It should say: every *first* question after an update, repeated or not, and only its opening |
+| C12 | Passages can be swapped with N, lengths and counts equal | **Right** *(model)*, 1,548 of 1,548 times |
+| C13 | N can change with lengths and counts equal, by a split | **Right** *(model)*, 1,548 of 1,548 times. Not tried in an engine, where neighbouring passages may share lines |
+| C14 | "Some mutations make counters redundant by construction" | **Right** for the policy's counter: in the page's program a label's change always moves N. For the words' counters it was the lengths that hid it, by chance and not by construction: at other seeds 10 answers were wrong. And what is redundant always, the counts, is so by the *rule* for counters, whatever the change |
+| C15 | Some failures are impossible to show | **Right** *(reasoning, model)*. The comment does not say which. [Below](#needed-or-a-guard) |
+| C16 | No further cache task and no decision is sought | **Right.** Nothing is filed |
+
+**16 statements: right 10, wrong in part 5, wrong 0, stale 0, not checkable here 1.** That the reviewer accepts the corrections is a reviewer's acceptance.
+
+### The two plantings
+
+*(model)*. Our port of the page's program, taken from S8-T88 and changed. Without plantings it gives S8-T88's figures again, for each part left out.
+
+| | Swap | Split |
+| --- | --- | --- |
+| What is done | Passage X holds an asked word, passage Y has the same length and not that word. X gives Y the word, and takes from Y one that nobody asks | A passage of two or more words, none of them asked, becomes two. They share its words and its length |
+| When | In place of the page's change, at 86 of 360 updates. The page's draws are still made, so the requests are the page's | The same. For both together, 43 and 43 |
+| How often, six seeds and three profiles | 1,548, never without a place to do it | 1,548, the same |
+| N the same, for the 12 requests each time | 18,576 of 18,576 | 0; it is one more, 18,576 of 18,576 |
+| Sum of lengths, and both words' counts, the same | 18,576 of 18,576 | 18,576 of 18,576 |
+| The matching passages changed | For one request of the 12, each time | Never |
+
+**One part left out of the certificate.** Wrong answers in the first ten, in the profiles fixed, background, mixed. Five seeds are S8-T88's.
+
+| Planted | Left out | The page's seed | Five other seeds | Wrong in |
+| --- | --- | --- | --- | --- |
+| Swap | **both words' counters** | **123, 19, 14** | **927, 97, 77** | passages 73 and 817; order 0 and 14; text 83 and 270 |
+| | **one word's counter** | **58, 6, 3** | **215, 42, 27** | passages 23 and 221; text 44 and 63 |
+| | the sum of lengths | 0, 2,102, 1,977 | 0, 10,510, 9,516 | scores; order 0 and 9 |
+| | the number of passages; the counts; the policy's counter | 0, 0, 0 | 0, 0, 0 | |
+| Split | **the number of passages** | **1,947, 551, 553** | **9,689, 2,739, 2,774** | scores; passages 1 and 1; order 0 and 6 |
+| | the sum of lengths | 142, 1,245, 1,182 | 768, 6,317, 5,800 | scores; passages 0 and 1; order 0 and 11 |
+| | both words' counters | 0, 0, 0 | 4, 0, 0 | text. The page's own changes, not the split |
+| | one word's counter; the counts; the policy's counter | 0, 0, 0 | 0, 0, 0 | |
+| Both | **the number of passages** | **1,457, 276, 276** | **7,868, 1,465, 1,407** | scores; passages 0 and 5 |
+| | **both words' counters** | **30, 8, 8** | **173, 39, 30** | passages 27 and 161; text 19 and 81 |
+| | **one word's counter** | **26, 0, 7** | **59, 20, 3** | passages 18 and 55; text 15 and 27 |
+| | the sum of lengths | 218, 1,653, 1,538 | 866, 8,222, 7,575 | scores; order 4 and 0 |
+| | the counts; the policy's counter | 0, 0, 0 | 0, 0, 0 | |
+| Any | **nothing** | **0, 0, 0** | **0, 0, 0** | |
+
+- "Text" is a kind the task did not ask for: the right passages in the right order, one of them in an old version. A host would show words that are no longer there.
+- **Out of how many.** Swap without both counters: 156 of 5,323 answers used again, and 1,101 of 26,661. Split without N: 3,051 of 5,122, and 15,202 of 25,573.
+- **Left-out lengths show in the fixed profile after a split.** That is our planting: the page's next change gives a half its full 24 again.
+- **The roster,** whole, gave nothing wrong. Without both words' counters it has 447 wrong with the swap, and 217 without a planting.
+- **The oracle** reads the collection itself, counts with 40 digits and shares no line with what it judges. In all runs, with those below: 259,200 requests; 0 wrong among fresh answers, 132,702 from the whole certificate, 208,246 from the roster.
+
+### Ten results, or the whole list
+
+*(model)*. The same answers, held against the oracle in full length:
+
+| | Wrong in the first ten | Wrong in the whole list |
+| --- | ---: | ---: |
+| Certificate without the words' counters, swap, the page's seed | 156 | 782 |
+| The same, five other seeds | 1,101 | 4,856 |
+| **Roster, counters raised for new words only, no planting, the page's seed** | **0** | **1,091** |
+| The same, five other seeds | **0** | **5,463** |
+
+The third row is a real fault that ten results never show: a name stays in the roster though its passage lost the word. **So the comment is right to ask for a check of the whole roster.**
+
+### Needed or a guard
+
+*(reasoning, held against the model)*. **Needed** means: some change moves the answer and no other part. **A guard** can only be shown to help when something else is broken too.
+
+| Part | A change that only this part catches | Does it follow from the others? | |
+| --- | --- | --- | --- |
+| **The number of passages** | The split | No | **Needed.** Shown |
+| **The sum of lengths** | A passage without an asked word gets longer | No | **Needed.** Shown by the page's own changes |
+| **Each word's count** | **None** | **Yes, always.** If the word's counter and the policy's stand still, no passage with the word came, went, or was shown or hidden. Then the same passages hold it, and their count is the same | **A guard. Can never be shown to be needed** |
+| **Each word's counter,** as the program has it | The swap | No | **Needed.** Shown |
+| The same, as the page words it, with the versions of *all* candidates beside it | None | Yes: if every old candidate is unchanged and the counts are equal, no new one can have come | **One of two ways.** Take away counters *and* counts, and 205 are wrong at the page's seed, with nothing planted |
+| **The policy's counter,** if a change of policy touches its files | None | Yes. A matching passage shown or hidden moves its words' counters; of another only N and the lengths matter | **A guard** |
+| The same, if a policy can change without touching a file, as a root's label would in [step 2 of the design](../design/incremental-updates.md#a-path-of-steps) | One passage hidden and its like shown, in one change of policy | No | **Needed.** Shown by a third planting, ours: 67, 10, 10 wrong at the page's seed and 715, 53, 35 at the five others, all in passages |
+| **A passage's version** | None | Yes, from the words' counters: no candidate can change without them | **A guard** beside counters; needed in their place, with the counts. Versions of the ten best alone do not do: 35 and 256 wrong with the swap |
+
+- **So N, the lengths and the words' counters are enough,** with the policy's counter where a policy touches no file. This held in every run.
+- **The third planting:** at the same 86 updates a shown passage is hidden and a hidden one of the same length, with the same asked words, is shown. Only the policy's counter goes up. N, the lengths and the counts stayed equal each time, 1,548 of 1,548.
+- **Every change of a tiny collection was tried as well** *(model)*: three places, each empty or with a passage that holds either word or not, one or two long, shown or hidden; 24,137,569 changes. Whole certificate 0 wrong; without N 72, without the lengths 1,548, without the words' counters 45,954; **without the counts 0;** without the policy's counter 0 or 864, by the two rules. With two places and two texts for a passage, 1,185,921 changes, the same noughts.
+- **How a guard is tested:** break what it guards. With counters raised for new words only, the certificate has 0 wrong with the counts and 165 without them, at the page's seed and with nothing else planted; 890 over five seeds.
+- **The policy's counter is worth keeping even as a guard.** What it guards is a right. A missed one shows a passage that is hidden now.
+
+**What this changes above.** Nothing there is edited. Read with this:
+
+| Above | Should be read as |
+| --- | --- |
+| "They are needed by the argument", of N, the counts and the counters | True of N and the words' counters. **Not of the counts** |
+| Offered, point 2: a certificate without a word's count "must be caught" | **Cannot be.** Ask it for N, the lengths and the words' counters; for the policy's counter where a policy touches no file. Test the counts as a guard |
+
+### The comment's proposals, beside the repository
+
+**Neither adopted nor refused.**
+
+| The comment asks | Where the repository has it | Whose | It would touch |
+| --- | --- | --- | --- |
+| No general cache now | **Decided:** D6, parked | The maintainer's | Nothing |
+| Keep the lesson for F-45 | Offered above, point 5; in [the register](../failure-register.md) not yet. F-45 is a row of load. "Served from a cache though something it depends on moved" would be another failure. A row may be added without the maintainer ([governance](../governance.md)) | A later task's | The register: a new row, or a line in F-45 |
+| Measure what an open and its first question cost | **In part.** At 1 GB, one run: a server ready after 0.61 s, its start included, and the first question 0.29 s ([the report](../../../benchmarks/ladder/1gb/report.md)); 250 ms in a library handle. At 48,000 small files of natural word frequencies, package 0.13.14: open 27.9 to 34.3 ms, first question 6.9 to 15.6 ms ([the baseline](../../measured-baseline.md)). **Not there:** the two apart right after an update, and at 1 GB what each consists of | The order is the maintainer's (VQ-395, VQ-407) | A harness. No form on disk and no contract. Step 5 itself wants a call, so a contract's word |
+| Count repeats without a question's text | The count: **nobody has** (C6). The rule: [seeing inside](../design/seeing-inside.md), proposed, asks for more. A plain hash in a log is a trace too, since likely questions can be tried against it. A count needs marks with a secret key, in memory only | The host's. Whether D6 is opened again: the maintainer's | A host. Nothing in the engine |
+| The two plantings | **Done here in a model.** For an engine: nothing to plant them in, since no certificate exists | A later pilot's, if there is one | Scratch only |
+| Separate checks of passages, scores and coverage, and of the whole list | The rule for updates: "the same results, order, bits of the scores, ranks and citations" ([exactness](../design/incremental-updates.md#exactness)). Point 3 offered above. Coverage was in no model here | A later pilot's | Its test |
+| Needed inputs apart from guards | **Not said before.** The table above | A later pilot's | Its test |
+
+### What is the maintainer's, after the comment
+
+- **Nothing new.** Whether D6 is opened again, and the order of work (VQ-395, VQ-407), are his and asked already. [The open questions](../open-questions.md) are not touched.
+
+### What was not checked this time
+
+- No engine was run. That a split or a swap does in an engine what it does in the model is not shown.
+- The reviewer's page was not run in its own language.
+- The times above are from earlier runs on one kind of host, and nothing was timed after an update.
+- The table of needed parts is for the restricted study: two words, one asker, no titles, no word forms. The default asking has more parts, and nobody has sorted those.
+- How an engine would keep a counter for each word, and what that costs.
