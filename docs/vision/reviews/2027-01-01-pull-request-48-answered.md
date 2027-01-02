@@ -291,3 +291,176 @@ Who owns the labels of a folder, which the page asks him to settle, is VQ-465. I
 - **The three right-hand columns of the table on VQ-465 (b).** They follow from the code and from our reading of the page's words. The page does not say what its union does with a copy or a taken path.
 - **How much VQ-467 matters.** The writer may read what it opens. It is a guard against a slip more than against ill will.
 - **That no other test covers a case.** The search goes by words.
+
+## The comment of 2 January 2027, answered
+
+Written 1 January 2027 for [S8-T87](../../tasks/S8-T87.md) by Claude Opus 5.6. The comment is dated in UTC; it was still the evening of 1 January here. **Nothing here is adopted, refused, registered or decided.** The marks are this page's. Lines are those of `8dcaed06`.
+
+**In short.**
+
+1. **The comment is right on its main point, and our words were too wide.** This page and VQ-466 recommend (b), and VQ-466 says that it "never shows more than either word allows". That is true only if the labels of the *root* are counted too, the old and the new.
+2. **Today's engine is more open than the comment's example** *(run)*. One batch opens the root and labels a file that cannot be read. Then not only `crew` finds the old text, but everybody.
+3. **The limit of 64 is refused and never cut** *(run)*. But for an unreadable and for a waiting file it is not checked at all.
+4. **A writer with a scope can put a labelled text into an open file** *(run)*. This page had only read it in the code. VQ-467 (b) as worded does not stop it. The comment's alternative would.
+5. **No new question.** VQ-466 and VQ-467 have one dated line each.
+
+### The comment, whole
+
+> Thank you for the independent replication (S8-T86) and the two new engine findings. I accept P5/P6 corrections and P32 is unverified, not an established decision. For VQ-466 I recommend (b) only with an explicit boundary: intersect the *effective* old and proposed reader sets (union all required labels, including old and proposed root policy where both apply), not just the two file label lists. Invented counterexample checked in a small model: old root requires staff, old file none; new root none, new file crew; the changed bytes are unreadable. A file-label-only union makes old staff text visible to crew alone; the effective union requires staff AND crew. The intended semantics of an independent trusted root-policy change should be ruled explicitly. Also docs/folder-knowledge-implementation.md:460–461 caps effective labels at 64; two disjoint valid sets of 64 yield a union of 128. Do not truncate labels or report the new restriction installed if the operation refused. Decide a fail-closed withdrawal/quarantine alternative for that boundary, and report retained stale text/coverage distinctly; test repeated unreadable grant/revoke, root relabel + unreadable, 64/65/128 union, read-back and all query/statistics/metadata doors. For VQ-467(b), the report itself notes a restricted writer can overwrite a preexisting public path with data it could read. A minimally enforceable alternative is separate trusted public-write/declassification authority, rather than treating possession of a read label as public-write authority; apply a chosen bound to both add and replace, not only new paths. This is protection against accidental intra-index disclosure, not a claim to prevent an authorized reader from copying elsewhere. Please include a public-path overwrite and two-batch remove/re-add in the candidate tests. The folder and mixed-root decisions still precede irreversible storage changes. No decision or runtime change implied.
+
+### Its statements, one by one
+
+| # | Statement | |
+| --- | --- | --- |
+| 1 | S8-T86 made its runs on its own and found two things beside the page | **Right** |
+| 2 | P5 and P6 were corrected; P32 is unverified and no established decision | **Right**. The table above has P32 as "not checkable here" |
+| 3 | What a reader must hold is the root's labels and the file's together | **Right** *(code)*. The two lists are joined when a generation is written, and stand so in each passage (`apply.zig` 4680, `scope.zig` `packLabels`). Each question holds them against the asker's (`hybrid.zig`, `isAuthorized`). [`apply_changes`' page](../../folder-knowledge-implementation.md), 161–162 and 544–547 |
+| 4 | VQ-466 (b) does not say that the root's labels count | **Right**. It says "the old labels and those the change said" |
+| 5 | In its example, joining the file's lists alone lets `crew` alone see the old text | **Right** *(model)*. Today everybody sees it *(run)* |
+| 6 | Counting the root's too asks for `staff` and `crew` | **Right** *(model)* |
+| 7 | It checked this in a small model | **Not checkable here**. Ours gives the same |
+| 8 | Lines 460–461 hold a file to 64 labels, its root's included | **Right** *(run)*. Different labels are counted. An unreadable and a waiting file escape the count, which the page does not say |
+| 9 | Two valid lists of 64 can join to 128 | **Right** *(arithmetic)* |
+| 10 | Our report says that a writer with a scope can write over an open path what it could read | **Right**. It stands above and in VQ-467's (b). It was read then, and is run now |
+| 11 | VQ-467 (b) bounds new paths only | **Right** |
+| 12 | To hold a label for reading is today to have the right to write what is open | **Right** *(code)*. The server has one list, `--labels`, for both (`rpc.zig` 697) |
+| 13 | Such a bound guards against a slip, and not against a reader who copies elsewhere | **Right** *(reasoning)* |
+| 14 | The decisions on folders and mixed roots "still precede" storage changes that cannot be undone | **Wrong in part**. Nobody has decided that order. VQ-407 recommends it for the mend of VQ-405, and it is open |
+| 15 | No decision and no change is implied | **Right** |
+
+**15 statements: right 13, wrong in part 1, wrong 0, stale 0, not checkable here 1.** The rest are proposals.
+
+### What today's engine does
+
+*(run)*. Package 0.14.12, the same `searchd`, its SHA-256 checked whole. 26 cases, each on its own new index. `fern.md` is sent by path, and **unreadable** means mode 000. Each state was asked through `find` and `list_files`, with no label, with `staff`, with `crew` and with both; for the limit, with the lists the rows name. In the first two tables the two doors agreed each time, and every batch was published, exit 0.
+
+**An unreadable file, and the root's labels**
+
+| Before: root; file | One batch says: root; file | The file | Who finds the old text after |
+| --- | --- | --- | --- |
+| `staff`; none | none; `crew` | **unreadable** | **everybody** |
+| the same | the same | readable | who holds `crew` |
+| the same | none; the file is not named | — | everybody, as the host said |
+| the same | nothing of labels; `crew` | **unreadable** | who holds `staff` |
+| the row above, then a second batch | none; the file is not named | — | **everybody** |
+| `staff`; none | `crew`; none | **unreadable** | who holds `crew` |
+| none; none | `staff`; none | **unreadable** | who holds `staff` |
+| none; `crew` | `staff`; none | **unreadable** | who holds both |
+| the same | the same | readable | who holds `staff` |
+
+- **A root's new labels hold at once, for every file in it,** also for one that is unreadable. A file's new labels do not. So one batch is carried out in half.
+- In the first row `truncated` is true for who holds `crew`, and false for the others. The report names the file under `unreadable_paths` and says nothing of a label.
+
+**Said, taken back, said again**
+
+| Before | Said in turn, the file unreadable each time | Who finds it | Then readable, and sent |
+| --- | --- | --- | --- |
+| open | `staff`; an empty set; `staff` | everybody, each time | with `staff`: who holds it. Made readable and *not* sent: still everybody |
+| `staff` | an empty set; `staff` | who holds `staff`, each time | with an empty set: everybody |
+
+**The limit of 64**
+
+| Root; file | The file | Result |
+| --- | --- | --- |
+| 32; 32 others | readable | published. Found with all 64, not with 63 |
+| 32; 33, one of them the root's | readable | published. Different labels are counted |
+| 32; 33 others, new or over a held file | readable | **refused,** exit 1, "a file would require more than 64 labels (its root's and its own)". Nothing changes |
+| the root said again with 33, over a file with 32 others | not named | **refused,** the same |
+| one list of 65 | readable | **refused,** "`required_labels` is invalid" |
+| 32; 33 others, over a held file | **unreadable** | **published.** The old 64 stay, and the 65th is said nowhere |
+| none; 64 held, 64 others said | **unreadable** | **published.** The old 64 stay |
+| 32; 33 others | **waiting** (`pending`) | **published** with 65. Only who holds all 65 sees the name. When its bytes come, that batch is refused |
+
+**Nothing is ever cut.** The Python reference takes a file with 65 labels, root's and own together, where the engine refuses *(run)*.
+
+**A writer with a scope:** `serve --labels staff --allow-write`; `fern.md` has `staff`, `moss.md` is open.
+
+| What it sends | Result | Without a label, after |
+| --- | --- | --- |
+| `moss.md` with the text of `fern.md`, no label | **published** | **the text is found,** under `moss.md` |
+| the same, `staff` said | refused: "restricted writers cannot change file label policy" | as before |
+| the text of `fern.md` under a new name, no label, nothing removed | **published** | **found** |
+| remove `fern.md`; add it again without a label; two batches | published | **found** |
+| `moss.md` moved by name onto `fern.md` | published, `moved: 1` | the labelled text is gone, and the open file now has its name |
+
+The second row says something by itself: **such a writer may not add a label to an open file, and may put a labelled text into it.** The last row is today's documented move onto a taken path ([VQ-462](../open-questions.md)). It shows no labelled text.
+
+### VQ-466 (b) in its two readings
+
+**Not built.** Today is *(run)*; the rest is *(model)*, sets on paper.
+
+- **By the file's lists:** the new root's labels, the file's old ones and the file's new ones.
+- **As the comment bounds it:** the old root's labels besides.
+
+What a reader must hold for the old text:
+
+| Before: root; file | Said: root; file | Today | By the file's lists | As the comment bounds it | Differ? |
+| --- | --- | --- | --- | --- | --- |
+| `staff`; none | none; `crew` | **nothing** | `crew` | `staff` and `crew` | **yes** |
+| `staff`; none | no word; `crew` | `staff` | both | both | no |
+| `staff`; none | `crew`; none | `crew` | `crew` | both | **yes** |
+| none; none | `staff`; none | `staff` | `staff` | `staff` | no |
+| none; `crew` | `staff`; none | both | both | both | no |
+| none; none | no word; `staff`, then taken back | nothing, each time | `staff`, and it stays | the same | no |
+| none; `staff` | an empty set, then `staff` | `staff` | `staff` | `staff` | no |
+| 64 held, one more said | | the 64 | 65 | 65 | no; **both pass 64** |
+| 64 held, 64 others said | | the old 64 | 128 | 128 | no; **both pass 64** |
+
+- **They differ only where a batch takes a label off the root.** Of all 256 ways to put two labels on the old and the new root and file, 31 differ. In just these 31 the first reading shows the old text to somebody whom the old word kept out. The comment's reading does so in none.
+- **The comment's reading is the least that will do** *(reasoning)*. It is the old word and the new word together, and no more.
+- **But it depends on whether the host names the file.** A batch that only opens the root opens the old text too, by the host's own word. If the batch also names the file, and the file is unreadable, the old root's label would stay on it. That is why the comment asks for a rule for a root's change alone. Today's words have one for the plain case: a root said again "updates its label, kind, labels and retention (records are relabelled)" (443–444).
+- **And on where the old root's label is kept.** To last over a later batch it must be written into the file's own list *(code)*. That needs no new form on disk. Else the second batch of the table above opens the file again, or leaves it to `crew` alone.
+- **A label taken back stays,** in both readings, until the file is read. Labels said one after another pile up. Who erred in a label can only remove the file or make it readable.
+
+**At the limit.** The file's lists can reach 128. The comment's reading can reach 192, and 128 if the new pair is itself held to 64. It can pass 64 where the other does not.
+
+| At more than 64 | Cost |
+| --- | --- |
+| The whole batch is refused, as for a readable file today | One unreadable file holds up the host's other changes, and the old text stays as it was. But the host is told |
+| That file's old text is dropped, and the report names it | The text is lost until the file is read. Nobody sees too much, and the rest of the batch goes on |
+| The file is kept and shown to nobody | A new state, in the form on disk and in every count |
+| More than 64 are allowed | A limit of the contract; every record and every asker's list |
+| Some labels are left out | **Shows too much. Not an option** |
+
+The comment asks for the second or the third. **The author would take the second:** it is VQ-466's own (c), for this one boundary. It is rare, and it is part of (b), so it is no question of its own.
+
+### VQ-467 and the comment's alternative
+
+What marks a writer's rights today *(code)*: the roots it may write in, one list of labels, and whether it may send files by path. The list is the same that it reads with. It may write wherever a file asks for no label outside that list, and so wherever a file asks for none.
+
+| A writer with `staff` | Today | VQ-467 (b) as worded | The comment's alternative, without the separate right |
+| --- | --- | --- | --- |
+| adds an open file | **goes** | refused | refused |
+| removes a labelled file and adds it open | **goes** | refused | refused |
+| replaces the text of an open file | **goes** | **goes** | refused |
+| adds a file with `staff` | goes | goes | goes |
+| adds a file with no own label in a root that asks for `staff` | goes *(code)* | refused, without need | goes, if the root's labels count |
+| moves an open file onto a labelled path | goes | goes | goes, unless it says more |
+
+- **What it touches:** one more word when a server is started, `serve` and `mcp`; the check in `apply.zig` 1015–1043, which has the root, the held file and the change before it; line 72 of [authorization](../../authorization.md). Nothing on disk.
+- **Its cost:** a writer with `--labels` that keeps open files today would be refused until the host gives it the right.
+- **It leaves one thing to say.** A writer with `staff` and `crew` can still write a text of both into a file that asks for `staff` alone. Whether the right covers "fewer labels" or only "none" would have to be chosen.
+- **Beside (b):** it stops what (b) leaves open, and it leaves a way for a writer that is meant to write open files, which (b) does not. **The author finds it better than (b) as worded.** The choice is the maintainer's.
+
+### Offered to a later task
+
+Nothing is filed by this.
+
+1. The comment's cases as tests: a root said again beside an unreadable file; a label said, taken back and said again; 64, 65 and 128; an open file's text replaced; a remove and an add in two batches.
+2. The same for what is not text: the counts, the file's own lines read back, the outline, the status. Here `find` and `list_files` were asked.
+3. **A word in the report** for an old text that is kept although labels were said for it. Today `truncated` is true only for who holds the labels that were *said*. Under (b) it would have to follow those the old text asks for.
+4. The page's sentence on 64 (459–460), which an unreadable and a waiting file pass.
+5. The Python reference, which does not refuse the 65th.
+
+### What is the maintainer's, after the comment
+
+- **[VQ-466](../open-questions.md) and [VQ-467](../open-questions.md) stay open,** with a line each. The recommendations of the comment are a reviewer's.
+- If he takes VQ-466 (b): which of its two readings, and what happens at 64. The author recommends the comment's reading, and the text dropped and named at the limit.
+- In what order these mends and the next form on disk come.
+
+### What was not checked this time
+
+- `mcp` and the library's door; `read_span`, `outline`, `index_status` and the scores. VQ-466 (b) and the comment's alternative: **neither was built.**
+- The reviewer's own model.
+- Files that are gone or not UTF-8, beside a root's change. Large indexes, other systems than macOS, any time.
+- **Least certain:** whether the comment means the old root's label to outlast a later batch that opens the root alone. It asks for a ruling and does not give one.
